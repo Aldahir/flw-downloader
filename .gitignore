@@ -161,6 +161,7 @@ node_modules
 downloads
 models
 .env
+.old
 .impeccable
 data
 uploads
