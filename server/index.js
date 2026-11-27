@@ -24,8 +24,11 @@ import { createMailer } from './mailer.js';
 import { createPayments } from './payments.js';
 import { accountRoutes } from './routes-account.js';
 import { billingRoutes } from './routes-billing.js';
-import { PLANS } from './plans.js';
+import { PLANS, isPro, FREE_MAX_HEIGHT } from './plans.js';
 import { QuotaError } from './errors.js';
+import { createDownloadLimits, subjectOf } from './download-limits.js';
+import { hashIp, ipOf } from './client-info.js';
+import * as subs from './subtitles.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -48,6 +51,7 @@ const mailer = createMailer(pool);
 const UPLOADS = path.resolve(process.env.FLW_UPLOADS || 'uploads');
 const avatars = createAvatars(path.join(UPLOADS, 'avatars'));
 const payments = createPayments(pool, path.join(UPLOADS, 'payment-proofs'));
+const downloadLimits = createDownloadLimits(pool);
 setJobSink((j) => jobsDb.record(j), (id) => jobsDb.forget(id));
 allJobObjects().forEach((j) => jobsDb.record(j)); // history of jobs that existed before the database
 startExpirySweeper();
@@ -103,12 +107,29 @@ function jobOr404(req, res) {
   return job;
 }
 
+// Who the free plan's daily allowance is counted against, and which rules apply (null = no daily limit).
+const subjectFor = (req) => subjectOf({ userId: ownerId(req.user), ipHash: hashIp(ipOf(req)) });
+const downloadRulesFor = async (userId) => (userId ? (await auth.planLimits(userId)).downloads : PLANS.free.downloads);
+// Transcription, translation, subtitle editing and burning are Pro features.
+async function requirePro(req, res, next) {
+  if (!req.user) return res.status(401).json({ error: 'Entra na tua conta para usar esta função Pro.', upgrade: true });
+  const l = await auth.planLimits(req.user.id).catch(() => null);
+  if (!l || !isPro(l.planId)) return res.status(403).json({ error: 'Esta função faz parte do plano Pro.', upgrade: true });
+  next();
+}
+const subsWrap = (fn) => (req, res) => { try { fn(req, res); } catch (e) { if (e instanceof subs.SubtitleError) return res.status(e.status).json({ error: e.message }); console.error(e); res.status(500).json({ error: 'Não foi possível concluir. Tenta de novo.' }); } };
+
 accountRoutes(app, { auth, keys, qrs, jobsDb, avatars, claimUnowned, disownJobs, removeOwned, mailer });
 billingRoutes(app, { pool, payments, mailer });
 
 app.get('/api/v1/openapi.json', (req, res) => res.json(openapi(`${req.protocol}://${req.get('host')}`)));
 app.use('/api/v1', createV1({ keys, tools, startDownload, validUrl, getJob, remove, pub, listFiles, canAccessKey: (job, rec) => job.kind !== 'model' && job.userId === rec.userId }));
 app.get('/api/health', (_req, res) => res.json({ ...tools(), ...stats() }));
+// The plan and what is left of today's free allowance, for the quality picker and the pricing page.
+app.get('/api/limits', async (req, res) => {
+  const l = req.user ? await auth.planLimits(req.user.id) : { planId: 'free', label: PLANS.free.label };
+  res.json({ plan: l.planId, label: l.label, pro: isPro(l.planId), downloads: await downloadLimits.status(subjectFor(req), await downloadRulesFor(req.user?.id)) });
+});
 
 app.post('/api/info', async (req, res) => {
   const { url, playlist = false } = req.body || {};
@@ -134,14 +155,18 @@ app.post('/api/info', async (req, res) => {
 // Logged-in accounts get their plan's storage quota, retention and queue priority; anyone else
 // (no account) gets the free plan's retention with no storage quota (there is no reliable identity
 // to track usage against between anonymous visits).
-async function startDownload(t, { url, kind = 'video', height, playlist = false, title, limit = MAX_PLAYLIST, userId = null, cookiesBrowser = '' }) {
+async function startDownload(t, { url, kind = 'video', height, playlist = false, title, limit = MAX_PLAYLIST, userId = null, cookiesBrowser = '', subject = null }) {
   let ttlMinutes = PLANS.free.ttlMinutes, priority = false;
+  const rules = await downloadRulesFor(userId);
+  // Free plan: playlists are always capped at FREE_MAX_HEIGHT (the one high-quality download is for a single video).
+  if (rules && playlist && kind !== 'audio' && (!Number(height) || Number(height) > FREE_MAX_HEIGHT)) height = FREE_MAX_HEIGHT;
   if (userId) {
     const limits = await auth.planLimits(userId);
     ttlMinutes = limits.ttlMinutes; priority = limits.priority;
     const quotaBytes = limits.storageMB * 1024 * 1024; const used = usedBytes(userId);
-    if (used >= quotaBytes) throw new QuotaError(`Estás sem espaço (${Math.round(used / (1024 * 1024))} de ${limits.storageMB} MB usados). Apaga trabalhos antigos para libertar espaço, ou atualiza para o Pro.`);
+    if (used >= quotaBytes) throw new QuotaError(`Estás sem espaço (${Math.round(used / (1024 * 1024))} de ${limits.storageMB} MB usados). Apaga trabalhos antigos para libertar espaço, ou atualiza para o Pro.`, 'storage_quota_exceeded');
   }
+  const booking = await downloadLimits.reserve(subject || subjectOf({ userId }), rules, { kind, height, playlist, limit });
   const job = newJob({ url, title: typeof title === 'string' && title ? title.slice(0, 200) : url, platform: platformOf(url), userId, ttlMinutes, priority });
   const args = ['--newline', '--ffmpeg-location', path.dirname(t.ffmpeg), '--restrict-filenames',
     '--progress-template', 'PROGRESS %(progress._percent_str)s|%(info.playlist_index)s|%(info.n_entries)s|%(progress._speed_str)s|%(progress._eta_str)s|%(progress._downloaded_bytes_str)s|%(progress._total_bytes_str)s|%(progress._total_bytes_estimate_str)s',
@@ -168,7 +193,7 @@ async function startDownload(t, { url, kind = 'video', height, playlist = false,
         const ti = l.match(/^TITLE (.+)/); if (ti && !playlist) update(job, { title: ti[1] });
       },
     }).then(() => 'descarregado');
-  });
+  }).then(() => { if (job.status !== 'done') booking.release().catch(() => {}); }); // failed or cancelled: give the slot back
   return job;
 }
 
@@ -178,7 +203,7 @@ app.post('/api/download', async (req, res) => {
   if (!validUrl(url)) return res.status(400).json({ error: 'Link inválido.' });
   const t = need(res, 'ytdlp', 'ffmpeg'); if (!t) return;
   const cookiesBrowser = req.user ? (await auth.settings(req.user.id)).cookiesBrowser : '';
-  try { const job = await startDownload(t, { url, kind, height, playlist, title, limit, userId: ownerId(req.user), cookiesBrowser }); res.json({ id: job.id }); }
+  try { const job = await startDownload(t, { url, kind, height, playlist, title, limit, userId: ownerId(req.user), cookiesBrowser, subject: subjectFor(req) }); res.json({ id: job.id }); }
   catch (e) { if (e instanceof QuotaError) return res.status(e.status).json({ error: e.message, upgrade: true }); throw e; }
 });
 
@@ -197,7 +222,7 @@ app.post('/api/models/download', (req, res) => {
 });
 
 const LANG_RE = /^[a-z]{2,3}(-[a-z]{2,4})?$/i;
-app.post('/api/transcribe', (req, res) => {
+app.post('/api/transcribe', requirePro, (req, res) => {
   const job = jobOr404(req, res); if (!job) return;
   const t = need(res, 'ffmpeg', 'whisper'); if (!t) return;
   const model = resolveModel(req.body?.model);
@@ -209,6 +234,7 @@ app.post('/api/transcribe', (req, res) => {
   const words = !!req.body?.words; // extra pass: one word per cue, for karaoke-style captions
   const base = translate ? 'translation-en' : 'transcript';
   res.json({ ok: true });
+  subs.resetFor(job.dir, base); // a new transcription must be reviewed and approved again
 
   enqueue(job, async (signal) => {
     update(job, { stage: 'a extrair áudio', progress: 0 });
@@ -235,12 +261,13 @@ const subtitleBase = (job, wanted) => {
 };
 
 // Burn subtitles with ffmpeg. Relative filename + cwd avoids Windows path escaping.
-app.post('/api/burn', (req, res) => {
+app.post('/api/burn', requirePro, (req, res) => {
   const job = jobOr404(req, res); if (!job) return;
   const t = need(res, 'ffmpeg'); if (!t) return;
   const src = pickMedia(job, req.body?.file);
   const sub = subtitleBase(job, req.body?.subtitles);
   if (!src || !sub) return res.status(400).json({ error: 'Transcreve primeiro.' });
+  if (!subs.isApproved(job.dir, sub)) return res.status(409).json({ error: 'Revê e aprova as legendas antes de as gravar no vídeo.', needsApproval: true });
   res.json({ ok: true });
   const hard = ['-y', '-i', src, '-vf', `subtitles=${sub}.srt:force_style='Fontsize=22,Outline=2'`, '-c:a', 'copy', 'burned.mp4'];
   // Some ffmpeg builds (e.g. Homebrew's default) have no libass, so the "subtitles" filter is missing.
@@ -257,12 +284,13 @@ app.post('/api/burn', (req, res) => {
 });
 
 // Styled captions via Remotion.
-app.post('/api/remotion', (req, res) => {
+app.post('/api/remotion', requirePro, (req, res) => {
   const job = jobOr404(req, res); if (!job) return;
   const t = need(res, 'ffprobe'); if (!t) return;
   const src = pickMedia(job, req.body?.file);
   const sub = subtitleBase(job, req.body?.subtitles);
   if (!src || !sub) return res.status(400).json({ error: 'Transcreve primeiro.' });
+  if (!subs.isApproved(job.dir, sub)) return res.status(409).json({ error: 'Revê e aprova as legendas antes de as gravar no vídeo.', needsApproval: true });
   const style = ['classic', 'bold', 'karaoke'].includes(req.body?.style) ? req.body.style : 'classic';
   const wordsFile = path.join(job.dir, `${sub}.words.srt`);
   if (style === 'karaoke' && !fs.existsSync(wordsFile)) return res.status(400).json({ error: 'Para o estilo karaoke, transcreve com "palavra a palavra" ativado.' });
@@ -292,6 +320,11 @@ app.post('/api/remotion', (req, res) => {
     return 'legendas estilizadas prontas';
   });
 });
+
+// ---- review, edit and approve subtitles (Pro) ----
+app.get('/api/jobs/:id/subtitles/:base', requirePro, subsWrap((req, res) => { const j = jobOr404(req, res); if (j) res.json(subs.read(j.dir, req.params.base)); }));
+app.put('/api/jobs/:id/subtitles/:base', requirePro, subsWrap((req, res) => { const j = jobOr404(req, res); if (j) { res.json(subs.save(j.dir, req.params.base, req.body?.cues)); update(j, {}); } }));
+app.post('/api/jobs/:id/subtitles/:base/approve', requirePro, subsWrap((req, res) => { const j = jobOr404(req, res); if (j) res.json(subs.approve(j.dir, req.params.base)); }));
 
 // ---- job management ----
 app.get('/api/jobs', (req, res) => res.json(allJobs(req.user)));

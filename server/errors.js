@@ -24,5 +24,5 @@ export function friendly(err) {
   return { message: 'Ocorreu um erro inesperado.', hint: 'Vê os detalhes técnicos abaixo.', raw };
 }
 
-// Thrown when an account's storage quota is full; callers show an "upgrade to Pro" link/CTA.
-export class QuotaError extends Error { constructor(message) { super(message); this.status = 403; this.upgrade = true; } }
+// Thrown when a plan limit is reached (storage quota, free daily downloads); callers show an "upgrade to Pro" link/CTA.
+export class QuotaError extends Error { constructor(message, code = 'quota_exceeded') { super(message); this.status = 403; this.upgrade = true; this.code = code; } }

@@ -9,7 +9,7 @@ export function AppFooter() {
         h('p', { class: 'mut', style: 'margin-top:14px;max-width:34ch' }, 'Corre no teu computador. Os ficheiros só são apagados se tu pedires.')),
       col('Transferir', [['#/', 'Colar um link'], ['#/historico', 'Histórico'], ['#/api', 'API para programadores']]),
       col('Ferramentas', [['#/ferramentas/leitor', 'Leitor de vídeo'], ['#/ferramentas/qr', 'Códigos QR'], ['#/ferramentas/leitor-qr', 'Leitor de QR'], ['#/ferramentas/legendas', 'Legendas'], ['#/ferramentas/modelos', 'Modelos Whisper'], ['#/ferramentas/componentes', 'Componentes']]),
-      col('Conta', [['#/historico', 'Os meus trabalhos'], ['#/conta/subscricao', 'Planos Pro']]),
+      col('Conta', [['#/precos', 'Preços e planos'], ['#/historico', 'Os meus trabalhos'], ['#/conta/subscricao', 'A minha subscrição'], ['#/termos', 'Termos e condições']]),
       NewsletterCard()),
     h('div', { class: 'foot-note' },
       h('span', {}, 'yt-dlp · FFmpeg · Whisper · Remotion'),

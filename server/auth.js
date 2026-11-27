@@ -131,7 +131,7 @@ export function createAuth(pool) {
     // The business rules that apply to this account right now: plan benefits plus any purchased extra storage.
     async planLimits(userId) {
       const sub = await this.subscription(userId); const p = PLANS[sub.plan] || PLANS.free;
-      return { planId: sub.plan, label: p.label, benefits: p.benefits, storageMB: p.storageMB + (sub.storageAddonMb || 0), ttlMinutes: p.ttlMinutes, maxParallel: p.maxParallel, priority: p.priority, api: p.api };
+      return { planId: sub.plan, label: p.label, benefits: p.benefits, storageMB: p.storageMB + (sub.storageAddonMb || 0), ttlMinutes: p.ttlMinutes, maxParallel: p.maxParallel, priority: p.priority, api: p.api, downloads: p.downloads ?? null };
     },
 
     // ---- security ----

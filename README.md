@@ -7,7 +7,7 @@ FLW Downloader é uma aplicação web que junta, numa só ferramenta, download d
 - **Objetivos**: reunir download, transcrição e QR numa só conta; proteger a privacidade (leitura/conversão de vídeo no próprio navegador); manter o servidor sustentável em produção (quota e validade por conta); gerar receita com planos Pro e API por quota; servir o mercado angolano com pagamento em Kz por transferência/Multicaixa.
 - **Vantagens**: tudo numa conta só, privacidade real (IP de leitores de QR nunca é guardado), servidor leve mesmo em produção (ficheiros expiram automaticamente), preço e pagamento adaptados ao mercado, API clara com quotas previsíveis, sem instalação.
 - **Paradigma de mercado**: segue o modelo freemium comum aos downloaders e geradores de QR globais, mas combina um produto de consumo (gratuito com limites) com uma plataforma de API (B2B por quota) e resolve o que as plataformas internacionais deixam de fora dos mercados lusófonos — nenhuma aceita Kz nem liga a processadores locais. O pagamento manual com aprovação humana é uma ponte até um gateway automático (Multicaixa Express/EMIS) se o volume justificar.
-- **Planos**: Gratuito (1 GB / 60 min), Pro Base 4 000 Kz (5 GB / 30 dias), Pro Plus 8 000 Kz (15 GB / 30 dias), Pro Max 12 000 Kz (30 GB / 60 dias), com prioridade na fila e quotas de API maiores; pacotes de armazenamento extra à parte. Detalhes em [TODO.md](TODO.md) e em `server/plans.js`.
+- **Planos**: Gratuito (5 downloads/dia, só 1 acima de 720p; 1 GB / 60 min), Pro Base 4 000 Kz (5 GB / 30 dias), Pro Plus 8 000 Kz (15 GB / 30 dias), Pro Max 12 000 Kz (30 GB / 60 dias), com downloads sem limite, qualidade máxima, transcrição/tradução/edição de legendas, prioridade na fila e quotas de API maiores; pacotes de armazenamento extra à parte. Página `#/precos` (checkout com confirmação, só com conta) e `#/termos`; regras em `server/plans.js` e `server/download-limits.js`.
 
 ```bash
 npm install
@@ -62,8 +62,8 @@ A UI chama apenas `/api/*`. Numa extensão (Chrome/Edge/Brave/Firefox, depois Sa
 - **Códigos QR** (cliente): texto (até 1200 caracteres), link, mensagem, chamada, e-mail, cartão de visita, Wi-Fi, WhatsApp, evento, localização e link de áudio/vídeo; forma, cores, moldura, logótipo, PNG/SVG. Nada é guardado nem enviado
 - **Lote de códigos QR** (cliente): modelo com `{n}` e um intervalo (até 1000), pré-visualização e download em ZIP (PNG ou SVG) com manifesto CSV
 - **Leitor de códigos QR** (cliente): pela câmara, de uma imagem ou de um PDF (página a página); mostra uma ação para cada tipo (abrir link, guardar contacto/evento, copiar a palavra-passe do Wi-Fi…). Nada é enviado
-- Transcrição Whisper com escolha de modelo (descarregáveis na app), tradução para inglês, palavra a palavra
-- Legendas: FFmpeg (ou faixa ativável se faltar libass) e Remotion (clássico, negrito, karaoke)
+- **Pro** — Transcrição Whisper com escolha de modelo (descarregáveis na app), tradução para inglês, palavra a palavra; no Leitor e em Ferramentas › Legendas
+- **Pro** — Legendas: o texto da IA é revisto, editado e **aprovado** antes de gravar (FFmpeg, ou faixa ativável se faltar libass; Remotion clássico, negrito, karaoke). O servidor recusa gravar legendas não aprovadas (`server/subtitles.js`)
 - **Planos Pro** (`#/conta/subscricao`): mais armazenamento, mais dias de validade e quotas maiores na API; pagamento manual (transferência/Multicaixa), com pedido, referência, comprovativo e aprovação por um admin (`#/admin`)
 - **Newsletter** (rodapé): subscrição/cancelamento por email
 - Erros em linguagem simples, com detalhes técnicos à parte

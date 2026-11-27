@@ -12,7 +12,7 @@ export function openJob(id) {
   const draw = () => {
     const j = store.jobs.get(id); if (!j) { close(); return; }
     const media = mediaOf(j); const active = isActive(j);
-    const go = (tab) => () => { store.selection = { jobId: j.id, file: media[0]?.name || '' }; close(); location.hash = `#/ferramentas/${tab}`; };
+    const go = (tab) => () => { store.selection = { jobId: j.id, file: media[0]?.name || '', play: tab === 'leitor' }; close(); location.hash = `#/ferramentas/${tab}`; };
     fill(dlg, h('div', { class: 'sheet' },
       h('div', { class: 'sheet-head' }, h('h2', { id: 'job-title', style: 'overflow-wrap:anywhere;font-size:1.2rem' }, j.title || j.id), h('button', { class: 'icon-btn dark', 'aria-label': 'Fechar', onclick: close }, icon('x'))),
       h('div', { class: 'row' }, h('span', { class: `pill ${j.status === 'done' ? 'ok' : j.status === 'error' ? 'bad' : active ? 'run' : ''}` }, STATUS[j.status] || j.status), h('span', { class: 'mut small' }, j.kind === 'import' ? 'Ficheiro local' : platformLabel(j.platform || 'other')), j.url ? h('a', { class: 'small', href: j.url, target: '_blank', rel: 'noopener noreferrer' }, 'Abrir origem') : null),

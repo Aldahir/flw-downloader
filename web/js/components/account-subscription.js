@@ -14,13 +14,13 @@ export function SubscriptionTab() {
     try { [s, cat, mine] = await Promise.all([api('/api/me/subscription'), api('/api/billing/plans'), api('/api/me/payments')]); }
     catch (e) { return fill(root, h('h2', {}, 'Subscrição'), h('p', { class: 'msg bad' }, e.message)); }
     const bar = (pct, cls = '') => h('div', { class: `bar ${cls}`, role: 'progressbar', 'aria-valuenow': pct, 'aria-valuemax': 100 }, h('i', { style: `width:${Math.min(100, pct)}%` }));
-    const buy = (kind, itemId, label, amountKz) => openCheckout({ kind, itemId, label, amountKz }, draw);
+    const buy = (kind, itemId, label, amountKz, benefits) => openCheckout({ kind, itemId, label, amountKz, benefits }, draw);
 
     const tierCard = (p) => {
       const current = p.id === s.plan;
       return h('article', { class: `card${current ? ' ok' : ''}` }, h('h3', {}, p.label), h('p', { class: 'mut' }, `${p.price} Kz/mês`),
         h('ul', { class: 'files' }, p.benefits.map((t) => h('li', {}, h('span', {}, icon('check'), ' ', t)))),
-        current ? h('span', { class: 'pill ok' }, 'O teu plano') : h('button', { class: 'btn sm', onclick: () => buy('plan', p.id, p.label, p.price) }, icon('zap'), 'Atualizar'));
+        current ? h('span', { class: 'pill ok' }, 'O teu plano') : h('button', { class: 'btn sm', onclick: () => buy('plan', p.id, p.label, p.price, p.benefits) }, icon('zap'), 'Atualizar'));
     };
     const addonCard = (a) => h('article', { class: 'card' }, h('h3', {}, a.label), h('p', { class: 'mut' }, `${a.price} Kz/mês`),
       h('button', { class: 'btn sm', onclick: () => buy('storage_addon', a.id, a.label, a.price) }, icon('layers'), 'Comprar'));

@@ -34,7 +34,8 @@ export function AppHeader(ctx) {
     fill(nav, 
       h('a', { href: '#/', 'aria-current': route === 'home' ? 'page' : null, onclick: () => nav.classList.remove('open') }, icon('download'), 'Transferir'),
       h('a', { href: '#/historico', 'aria-current': route === 'historico' ? 'page' : null, onclick: () => nav.classList.remove('open') }, icon('history'), 'Histórico'),
-      h('a', { href: '#/api', 'aria-current': route === 'api' ? 'page' : null, onclick: () => nav.classList.remove('open') }, icon('code'), 'API'), tools);
+      h('a', { href: '#/api', 'aria-current': route === 'api' ? 'page' : null, onclick: () => nav.classList.remove('open') }, icon('code'), 'API'), tools,
+      h('a', { href: '#/precos', 'aria-current': route === 'precos' ? 'page' : null, onclick: () => nav.classList.remove('open') }, icon('zap'), 'Preços'));
   }
 
   let userOpen = false;

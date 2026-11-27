@@ -6,7 +6,8 @@ import { toast } from '../lib/toast.js';
 import { applyThemePref } from '../lib/theme.js';
 
 // Sign in / create account. The server answers with an HttpOnly session cookie; the page never sees the token.
-export function openAuth(mode = 'login') {
+// onDone runs after a successful sign-in or sign-up (e.g. continue to the checkout).
+export function openAuth(mode = 'login', onDone = null) {
   const dlg = h('dialog', { 'aria-labelledby': 'auth-title' }); document.body.append(dlg);
   const close = () => { dlg.close(); dlg.remove(); };
   const draw = () => {
@@ -21,7 +22,7 @@ export function openAuth(mode = 'login') {
       e.preventDefault(); submit.disabled = true; err.hidden = true;
       try {
         const r = await api(reg ? '/api/auth/register' : '/api/auth/login', { body: { name: name.value, email: email.value, password: pw.value } });
-        store.user = r.user; if (r.settings) { store.settings = r.settings; applyThemePref(r.settings.theme); } resetJobs(); await refreshJobs(); emit('user'); close();
+        store.user = r.user; if (r.settings) { store.settings = r.settings; applyThemePref(r.settings.theme); } resetJobs(); await refreshJobs(); emit('user'); close(); onDone?.();
         toast(r.adopted ? `Conta criada. Os trabalhos que já tinhas passaram para a conta de ${r.user.name}.` : `Olá, ${r.user.name}.`);
       } catch (er) { err.textContent = er.message; err.hidden = false; submit.disabled = false; }
     } },

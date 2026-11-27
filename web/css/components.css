@@ -264,3 +264,48 @@ pre.code code { background: none; padding: 0; border-radius: 0; color: inherit; 
 .qr-batch-grid .bthumb img { width: 100%; height: auto; }
 .qr-batch-grid .bthumb span { font-size: .68rem; color: var(--mut); overflow-wrap: anywhere; text-align: center; }
 .qr-batch-more { display: grid; place-items: center; color: var(--mut); font-size: .85rem; background: var(--surface-2); border-radius: 12px; min-height: 80px; }
+
+/* ---- pricing ---- */
+.price-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); align-items: stretch; margin-top: 16px; }
+.price-card { display: grid; gap: 12px; align-content: start; position: relative; }
+.price-card.featured { box-shadow: var(--shadow-up), inset 0 0 0 2px var(--primary); }
+.price-tag { position: absolute; top: -12px; right: 16px; background: var(--hl); color: var(--on-hl); }
+.price-name { font-size: 1.25rem; margin: 0; }
+.price-amount { margin: 0; } .price-amount b { font-size: 1.9rem; letter-spacing: -.02em; }
+.price-list li { border-bottom: 0; padding: 4px 0; justify-content: flex-start; }
+.price-card > .btn, .price-card > .pill { justify-self: start; margin-top: auto; }
+.tbl.plan-cmp th[scope="row"] { font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--ink); font-size: .92rem; border-bottom: 1px solid var(--line); }
+.tbl.plan-cmp td:nth-child(2) { white-space: normal; }
+.tbl.plan-cmp td .ic { width: 20px; height: 20px; }
+.faq { display: grid; gap: 10px; } .faq summary { cursor: pointer; font-weight: 650; min-height: 32px; } .faq p { margin: 10px 0 0; }
+.linkish { background: none; border: 0; padding: 0; font: inherit; color: var(--primary-ink); font-weight: 700; text-decoration: underline; cursor: pointer; }
+
+/* ---- checkout ---- */
+.co-sum { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: end; padding: 14px 16px; background: var(--surface-2); border-radius: var(--r-ctl); }
+.co-sum > div { display: grid; gap: 2px; } .co-name { font-size: 1.2rem; } .co-price { text-align: right; } .co-price b { font-size: 1.5rem; }
+
+/* ---- plan limits / Pro locks ---- */
+.opt.locked { opacity: .6; cursor: not-allowed; }
+.pro-pill { background: var(--hl); color: var(--on-hl); margin-left: 8px; text-decoration: none; gap: 4px; }
+.pro-pill .ic { width: 14px; height: 14px; }
+.hq-note { color: var(--warn); font-weight: 600; }
+.msg.quota { margin: 0; }
+.btn.is-locked { color: var(--mut); }
+
+/* ---- subtitle review ---- */
+.pl-pro { display: grid; gap: 14px; margin-top: 16px; }
+.pl-pro-note { margin: 12px 0 0; }
+.sr-card { display: grid; gap: 12px; }
+.sr-card h3 { margin: 0; display: flex; align-items: center; gap: 8px; }
+.cues { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 420px; overflow-y: auto; padding-right: 4px; }
+.cues li { display: grid; grid-template-columns: 92px 1fr; gap: 10px; align-items: start; }
+.cue-t { min-height: 44px; border: 0; border-radius: 12px; background: var(--surface-2); color: var(--primary-ink); font: inherit; font-size: .85rem; font-variant-numeric: tabular-nums; cursor: pointer; }
+.cue-t:hover { background: var(--line); }
+textarea.cue-x { min-height: 48px; padding: 10px 14px; line-height: 1.4; }
+.sr-burn { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+.sr-burn.off { opacity: .7; }
+@media (max-width: 520px) { .cues li { grid-template-columns: 1fr; } .cue-t { justify-self: start; padding: 0 12px; } }
+
+/* ---- terms ---- */
+.terms-sec { max-width: 72ch; margin-top: 28px; } .terms-sec h2 { font-size: 1.25rem; } .terms-sec li { margin: 6px 0; }
+.terms-toc ol { margin: 0; padding-left: 20px; columns: 2 220px; } .terms-toc a { display: inline-block; min-height: 32px; }

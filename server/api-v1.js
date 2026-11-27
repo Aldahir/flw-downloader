@@ -44,7 +44,7 @@ export function createV1({ keys, tools, startDownload, validUrl, getJob, remove,
     try {
       const job = await startDownload(t, { url, kind, height, userId: req.key.userId });
       res.status(202).json({ id: job.id, status: 'queued', platform: platformOf(url), statusUrl: `/api/v1/videos/${job.id}` });
-    } catch (e) { if (e.upgrade) return err(res, 403, 'storage_quota_exceeded', e.message); throw e; }
+    } catch (e) { if (e.upgrade) return err(res, 403, e.code || 'quota_exceeded', e.message); throw e; }
   });
 
   const mine = (req, res) => { const j = getJob(req.params.id); if (!j || !canAccessKey(j, req.key)) { err(res, 404, 'not_found', 'Esse trabalho não existe.'); return null; } return j; };

@@ -115,7 +115,7 @@ export function ApiPage(ctx) {
         section('usage', 'Utilização e limites', 'GET /api/v1/usage mostra quantos pedidos já fizeste hoje (dia UTC). Cada resposta traz X-RateLimit-Limit e X-RateLimit-Remaining. Pedidos recusados por parâmetros inválidos não contam.',
           CodeTabs([['curl', `curl ${BASE}/usage -H "X-API-Key: A_TUA_CHAVE"\n# {"day":"2026-11-23","qr":{"used":3,"limit":200},"videos":{"used":1,"limit":20}}`]])),
         section('errors', 'Erros', 'Os erros vêm sempre assim: {"error":{"code":"…","message":"…"}}.',
-          table([['400 invalid_parameter', '', 'Um parâmetro está em falta ou é inválido; a mensagem diz qual.'], ['401 invalid_api_key', '', 'Chave em falta, errada ou apagada.'], ['404 not_found', '', 'O trabalho ou o ficheiro não existe, ou não é teu.'], ['429 quota_exceeded', '', 'Chegaste ao limite diário. Volta amanhã (UTC).'], ['503 unavailable', '', 'O servidor ainda não tem o yt-dlp e o FFmpeg instalados.']])),
+          table([['400 invalid_parameter', '', 'Um parâmetro está em falta ou é inválido; a mensagem diz qual.'], ['401 invalid_api_key', '', 'Chave em falta, errada ou apagada.'], ['404 not_found', '', 'O trabalho ou o ficheiro não existe, ou não é teu.'], ['403 daily_downloads_exceeded', '', 'Plano gratuito: já fizeste os 5 downloads de hoje (hora de Luanda).'], ['403 daily_hq_used', '', 'Plano gratuito: já usaste o download acima de 720p de hoje; pede height 720 ou menos.'], ['403 storage_quota_exceeded', '', 'Sem espaço no plano; apaga trabalhos antigos.'], ['429 quota_exceeded', '', 'Chegaste ao limite diário. Volta amanhã (UTC).'], ['503 unavailable', '', 'O servidor ainda não tem o yt-dlp e o FFmpeg instalados.']])),
         Keys(ctx)),
     ),
 

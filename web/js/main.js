@@ -14,9 +14,12 @@ import { ToolsPage } from './pages/tools.js';
 import { ApiPage } from './pages/api.js';
 import { ContaPage } from './pages/conta.js';
 import { AdminPage } from './pages/admin.js';
+import { PricingPage } from './pages/pricing.js';
+import { TermsPage } from './pages/terms.js';
+import { loadLimits } from './lib/limits.js';
 
-const PAGES = { home: HomePage, historico: HistoryPage, api: ApiPage, conta: ContaPage, ferramentas: ToolsPage, admin: AdminPage };
-const TITLES = { home: 'Transferir', historico: 'Histórico', api: 'API', conta: 'O meu perfil', ferramentas: 'Ferramentas', admin: 'Admin' };
+const PAGES = { home: HomePage, historico: HistoryPage, api: ApiPage, conta: ContaPage, ferramentas: ToolsPage, admin: AdminPage, precos: PricingPage, termos: TermsPage };
+const TITLES = { home: 'Transferir', historico: 'Histórico', api: 'API', conta: 'O meu perfil', ferramentas: 'Ferramentas', admin: 'Admin', precos: 'Preços', termos: 'Termos e condições' };
 let offs = [];
 const ctx = { route: parse(), on: (topic, fn) => offs.push(on(topic, fn)), cleanup: (fn) => offs.push(fn) };
 
@@ -44,8 +47,9 @@ window.addEventListener('hashchange', () => { const k = parse().page; render(); 
   document.body.append(AppHeader(ctx), main, AppFooter());
   try {
     const me = await api('/api/auth/me'); store.user = me.user; store.platforms = me.platforms; store.settings = me.settings; if (me.settings) applyThemePref(me.settings.theme);
-    await Promise.all([loadModels(), loadHealth(), refreshJobs()]);
+    await Promise.all([loadModels(), loadHealth(), refreshJobs(), loadLimits()]);
   } catch (e) { toast(e.message, 'bad'); }
   last = ctx.route.page; render(); emit('user');
+  on('user', () => { loadLimits(); });
   setInterval(() => loadHealth().catch(() => {}), 5000);
 })();

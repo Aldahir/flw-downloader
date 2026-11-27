@@ -1,7 +1,11 @@
 import { h, icon, fill } from '../lib/dom.js';
-import { jobList } from '../lib/store.js';
+import { jobList, store } from '../lib/store.js';
 import { mediaOf, fmtSize, isActive } from '../lib/format.js';
 import { toast } from '../lib/toast.js';
+import { api } from '../lib/api.js';
+import { isPro, proOnly } from '../lib/limits.js';
+import { openFound } from '../components/found-dialog.js';
+import { TranscribeForm, SubtitleReview } from '../components/subtitle-review.js';
 
 // Video player with codec support. The file never leaves this browser: it plays from a local object URL, and when
 // the browser can't decode it, FFmpeg (WebAssembly) converts it here, in this tab. Nothing is uploaded or stored.
@@ -16,8 +20,9 @@ export function PlayerPanel(ctx) {
   ctx.cleanup(() => { token++; objectUrls.forEach((u) => URL.revokeObjectURL(u)); if (ff) { try { ff.terminate(); } catch { /* already gone */ } ff = null; } });
 
   const stage = h('div', { class: 'pl-stage' }); const status = h('div', { class: 'pl-status' }); const tools = h('div', { class: 'row' });
+  const pro = h('div', { class: 'pl-pro' }); let review = null, form = null;
   const video = h('video', { class: 'pl-video', controls: true, playsinline: true, preload: 'metadata' }); video.hidden = true;
-  let source = null; // { name, size, getBlob(): Promise<Blob>, url }
+  let source = null; // { name, size, getBlob(): Promise<Blob>, url, jobId?, file? } (jobId when it comes from the history)
 
   const empty = () => fill(stage, h('div', { class: 'pl-drop' }, icon('play', 'big'), h('strong', {}, 'Arrasta um vídeo para aqui'), h('span', { class: 'mut' }, 'ou escolhe um ficheiro. Abre mesmo formatos que o navegador não conhece.'), h('div', { class: 'row', style: 'justify-content:center' }, pick, fromHistory.wrap)));
   const input = h('input', { type: 'file', accept: 'video/*,audio/*,.mkv,.avi,.flv,.ts,.mov,.wmv,.mts,.m2ts,.3gp,.ogv,.hevc,.h265', hidden: true, onchange: () => { const f = input.files[0]; if (f) open({ name: f.name, size: f.size, url: own(f), getBlob: async () => f }); input.value = ''; } });
@@ -25,17 +30,20 @@ export function PlayerPanel(ctx) {
 
   // ---- from the history (files that are already on this computer) ----
   const fromHistory = (() => {
-    const files = jobList().filter((j) => !isActive(j)).flatMap((j) => mediaOf(j).map((f) => ({ ...f, job: j.title || j.id })));
-    const sel = h('select', { class: 'input', 'aria-label': 'Abrir do histórico', style: 'min-width:220px;max-width:340px', onchange: () => { const f = files[Number(sel.value)]; if (f) open({ name: f.name, size: f.size, url: f.url, getBlob: async () => (await fetch(f.url)).blob() }); } },
+    const files = jobList().filter((j) => !isActive(j)).flatMap((j) => mediaOf(j).map((f) => ({ ...f, job: j.title || j.id, jobId: j.id })));
+    const sel = h('select', { class: 'input', 'aria-label': 'Abrir do histórico', style: 'min-width:220px;max-width:340px', onchange: () => { const f = files[Number(sel.value)]; if (f) open(fromJob(f)); } },
       h('option', { value: '' }, 'Abrir do histórico…'), files.map((f, i) => h('option', { value: i }, `${f.job} · ${fmtSize(f.size)}`)));
     return { wrap: files.length ? sel : null };
   })();
+  function fromJob(f) { return { name: f.name, size: f.size, url: f.url, jobId: f.jobId, file: f.name, getBlob: async () => (await fetch(f.url)).blob() }; }
 
   // ---- play ----
   function open(src) {
     token++; if (ff) { try { ff.terminate(); } catch { /* ignore */ } ff = null; }
+    review?.destroy(); review = null; form = null;
     source = src; video.hidden = true; video.removeAttribute('src'); video.load(); fill(tools); fill(status, h('p', { class: 'mut' }, 'A abrir…'));
-    fill(stage, h('div', { class: 'pl-head' }, h('strong', {}, src.name), h('button', { class: 'btn soft sm', onclick: () => { token++; video.pause(); video.hidden = true; source = null; fill(status); fill(tools); empty(); } }, 'Fechar')), video);
+    fill(stage, h('div', { class: 'pl-head' }, h('strong', {}, src.name), h('button', { class: 'btn soft sm', onclick: () => { token++; video.pause(); video.hidden = true; review?.destroy(); review = null; form = null; source = null; fill(status); fill(tools); fill(pro); empty(); } }, 'Fechar')), video);
+    drawPro();
     const my = token; let settled = false;
     const fail = (why) => { if (settled || my !== token) return; settled = true; video.hidden = true; offerConvert(why); };
     video.onerror = () => fail('error');
@@ -109,12 +117,48 @@ export function PlayerPanel(ctx) {
     }
   }
 
+  // ---- Pro: other quality, transcribe/translate, review and approve before burning ----
+  function drawPro() {
+    if (!source) return fill(pro);
+    if (!source.jobId) return fill(pro, h('p', { class: 'mut small pl-pro-note' }, icon('lock'), ' Transcrição, legendas e outra qualidade funcionam com vídeos do teu histórico. ', h('a', { href: '#/' }, 'Descarregar um vídeo')));
+    const job = store.jobs.get(source.jobId);
+    const otherQuality = proOnly(async () => {
+      if (!job?.url) return toast('Este ficheiro não veio de um link, por isso não há outra qualidade para descarregar.', 'bad');
+      toast('A procurar as qualidades disponíveis…');
+      try { const info = await api('/api/info', { body: { url: job.url } }); openFound({ url: job.url, info, heading: 'Descarregar noutra qualidade', onStarted: () => toast('Quando terminar, abre a nova versão em "Abrir do histórico".') }); }
+      catch (e) { toast(e.message, 'bad'); }
+    });
+    const head = h('div', { class: 'row', style: 'justify-content:space-between' },
+      h('h3', { style: 'margin:0' }, 'Funções Pro'), isPro() ? h('span', { class: 'pill ok' }, 'Pro ativo') : h('a', { class: 'pill pro-pill', href: '#/precos' }, icon('lock'), ' Pro'));
+    const qualityBtn = h('button', { class: 'btn soft sm' + (isPro() ? '' : ' is-locked'), onclick: otherQuality, disabled: !job?.url }, icon(isPro() ? 'layers' : 'lock'), 'Outra qualidade');
+    if (!isPro()) {
+      review?.destroy(); review = null; form = null;
+      return fill(pro, head, h('div', { class: 'row' }, qualityBtn,
+        h('button', { class: 'btn soft sm is-locked', onclick: proOnly(() => {}) }, icon('lock'), 'Transcrever'),
+        h('button', { class: 'btn soft sm is-locked', onclick: proOnly(() => {}) }, icon('lock'), 'Traduzir'),
+        h('button', { class: 'btn soft sm is-locked', onclick: proOnly(() => {}) }, icon('lock'), 'Editar legendas')),
+      h('p', { class: 'mut small' }, 'Com o Pro, descarregas este vídeo noutra qualidade, transcreves e traduzes no momento e corriges o texto antes de o gravar no vídeo. ', h('a', { href: '#/precos' }, 'Ver preços →')));
+    }
+    form ??= TranscribeForm({ jobId: source.jobId, file: source.file });
+    review ??= SubtitleReview({ jobId: source.jobId, file: source.file, video });
+    fill(pro, head, h('div', { class: 'row' }, qualityBtn), form.el, review.el);
+  }
+  ctx.on('jobs', () => { if (source?.jobId && isPro()) { form?.draw(); review?.refresh(); } });
+  ctx.on('limits', drawPro);
+  ctx.cleanup(() => review?.destroy());
+
   // drag and drop
   const over = (e) => { e.preventDefault(); stage.classList.add('drag'); };
   stage.addEventListener('dragover', over); stage.addEventListener('dragleave', () => stage.classList.remove('drag'));
   stage.addEventListener('drop', (e) => { e.preventDefault(); stage.classList.remove('drag'); const f = e.dataTransfer.files[0]; if (f) open({ name: f.name, size: f.size, url: own(f), getBlob: async () => f }); else toast('Arrasta um ficheiro do teu computador.', 'bad'); });
 
   empty();
-  return h('div', { class: 'panel' }, h('h2', {}, 'Leitor de vídeo'), h('p', {}, 'Reproduz vídeos e áudios de qualquer formato. O ficheiro e os codecs ficam no teu navegador: nada é enviado nem guardado no servidor.'),
-    h('div', { class: 'card pl-card' }, stage, status, tools, input));
+  // Opened from a job ("Reproduzir"): start with that file.
+  if (store.selection?.play) {
+    const { jobId, file } = store.selection; store.selection = { jobId, file };
+    const j = store.jobs.get(jobId); const f = j && mediaOf(j).find((x) => x.name === file);
+    if (f) open(fromJob({ ...f, jobId }));
+  }
+  return h('div', { class: 'panel' }, h('h2', {}, 'Leitor de vídeo'), h('p', {}, 'Reproduz vídeos e áudios de qualquer formato. A reprodução e a conversão de codecs acontecem no teu navegador. Com o Pro, os vídeos do histórico ganham outra qualidade, transcrição e legendas revistas por ti.'),
+    h('div', { class: 'card pl-card' }, stage, status, tools, input), pro);
 }

@@ -29,6 +29,7 @@ export function createPayments(pool, proofDir) {
     catalogue: () => ({
       plans: Object.entries(PLANS).filter(([id]) => id !== 'free').map(([id, p]) => ({ id, label: p.label, price: p.price, benefits: p.benefits })),
       addons: STORAGE_ADDONS,
+      free: { id: 'free', label: PLANS.free.label, price: 0, benefits: PLANS.free.benefits },
       instructions: { bankName: process.env.PAYMENT_BANK_NAME || '', iban: process.env.PAYMENT_IBAN || '', multicaixa: process.env.PAYMENT_MULTICAIXA || '' },
     }),
 
