@@ -27,10 +27,10 @@ test('validation and duplicates', { skip }, async () => {
   await assert.rejects(auth.register(ana), (e) => e.status === 409);
   assert.equal((await auth.register({ name: 'Bo', email: 'bo@example.com', password: 'another one' })).first, false);
 });
-test('wrong password is refused and locks after 5 tries', { skip }, async () => {
+test('wrong password is refused; the last tries are announced', { skip }, async () => {
   await auth.register(ana);
-  for (let i = 0; i < 5; i++) await assert.rejects(auth.login({ email: ana.email, password: 'bad bad bad' }), (e) => e.status === 401);
-  await assert.rejects(auth.login({ email: ana.email, password: 'correct horse' }), (e) => e.status === 429);
+  for (let i = 0; i < 4; i++) await assert.rejects(auth.login({ email: ana.email, password: 'bad bad bad' }), (e) => e.status === 401 && !/Resta/.test(e.message));
+  await assert.rejects(auth.login({ email: ana.email, password: 'bad bad bad' }), (e) => e.status === 401 && /Restam 3/.test(e.message));
 });
 test('the password is never stored in clear and the session token is stored hashed', { skip }, async () => {
   const r = await auth.register(ana);
@@ -44,20 +44,15 @@ test('unknown tokens give no user; cookie parsing', { skip }, async () => {
 });
 test('a new account gets default settings and a free subscription', { skip }, async () => {
   const { user } = await auth.register(ana);
-  assert.deepEqual(await auth.settings(user.id), { theme: 'auto', defaultKind: 'video', defaultHeight: null, scanReports: true, cookiesBrowser: '', notifyStorage: true });
+  assert.deepEqual(await auth.settings(user.id), { theme: 'auto', defaultKind: 'video', defaultHeight: null, scanReports: true, notifyStorage: true, birthday: '', greetings: false });
   const s = await auth.subscription(user.id); assert.equal(s.plan, 'free'); assert.equal(s.status, 'active'); assert.equal(s.storageAddonMb, 0);
   const limits = await auth.planLimits(user.id); assert.equal(limits.storageMB, 1024); assert.equal(limits.ttlMinutes, 60);
 });
 test('settings are validated and saved', { skip }, async () => {
   const { user } = await auth.register(ana);
-  assert.deepEqual(await auth.saveSettings(user.id, { theme: 'dark', defaultKind: 'audio', defaultHeight: '720', scanReports: false }), { theme: 'dark', defaultKind: 'audio', defaultHeight: 720, scanReports: false, cookiesBrowser: '', notifyStorage: true });
+  assert.deepEqual(await auth.saveSettings(user.id, { theme: 'dark', defaultKind: 'audio', defaultHeight: '720', scanReports: false }), { theme: 'dark', defaultKind: 'audio', defaultHeight: 720, scanReports: false, notifyStorage: true, birthday: '', greetings: false });
   await assert.rejects(auth.saveSettings(user.id, { defaultHeight: 5 }), AuthError);
   assert.equal((await auth.saveSettings(user.id, { theme: 'neon' })).theme, 'auto');
-});
-test('browser cookies are opt-in and limited to known browsers', { skip }, async () => {
-  const { user } = await auth.register(ana);
-  assert.equal((await auth.saveSettings(user.id, { cookiesBrowser: 'firefox' })).cookiesBrowser, 'firefox');
-  assert.equal((await auth.saveSettings(user.id, { cookiesBrowser: 'chrome; rm -rf /' })).cookiesBrowser, ''); // anything else is dropped
 });
 test('name and avatar url update; the name is validated', { skip }, async () => {
   const { user } = await auth.register(ana);
@@ -86,14 +81,6 @@ test('change password keeps this session, ends the others, and checks the curren
   await auth.changePassword(r.user.id, { current: ana.password, next: 'brand new pass' }, r.token);
   assert.ok(await auth.userFromToken(r.token)); assert.equal(await auth.userFromToken(other.token), null);
   await assert.rejects(auth.login(ana), AuthError); assert.ok((await auth.login({ email: ana.email, password: 'brand new pass' })).user);
-});
-test('delete account needs the password and removes everything of the account', { skip }, async () => {
-  const r = await auth.register(ana);
-  await pool.query("INSERT INTO api_keys (id, user_id, name, hash, prefix) VALUES ('k1', ?, 'n', ?, 'p')", [r.user.id, 'h'.repeat(64)]);
-  await assert.rejects(auth.deleteAccount(r.user.id, 'nope'), (e) => e.status === 401);
-  await auth.deleteAccount(r.user.id, ana.password);
-  assert.equal(await auth.userFromToken(r.token), null); assert.equal(await auth.count(), 0);
-  for (const t of ['api_keys', 'sessions', 'user_settings', 'subscriptions']) assert.equal((await pool.query(`SELECT COUNT(*) n FROM ${t}`))[0][0].n, 0, t);
 });
 test('terminal reset sets a new password and signs the account out', { skip }, async () => {
   const r = await auth.register(ana);

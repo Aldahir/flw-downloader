@@ -37,14 +37,14 @@ export function createV1({ keys, tools, startDownload, validUrl, getJob, remove,
 
   r.post('/videos', limited('videos'), async (req, res) => {
     const { url, kind = 'video', height } = req.body || {};
-    if (!validUrl(url)) return err(res, 400, 'invalid_parameter', '"url" tem de ser um endereço http ou https.');
+    if (!await validUrl(url)) return err(res, 400, 'invalid_parameter', '"url" tem de ser um endereço http ou https.');
     if (!['video', 'audio'].includes(kind)) return err(res, 400, 'invalid_parameter', '"kind" tem de ser "video" ou "audio".');
     if (height != null && (!Number.isInteger(height) || height < 144 || height > 4320)) return err(res, 400, 'invalid_parameter', '"height" tem de ser um inteiro entre 144 e 4320.');
     const t = tools(); if (!t.ytdlp || !t.ffmpeg) return err(res, 503, 'unavailable', 'O servidor ainda não tem o yt-dlp e o FFmpeg instalados.');
     try {
       const job = await startDownload(t, { url, kind, height, userId: req.key.userId });
       res.status(202).json({ id: job.id, status: 'queued', platform: platformOf(url), statusUrl: `/api/v1/videos/${job.id}` });
-    } catch (e) { if (e.upgrade) return err(res, 403, 'storage_quota_exceeded', e.message); throw e; }
+    } catch (e) { if (e.upgrade) return err(res, 403, e.code || 'quota_exceeded', e.message); throw e; }
   });
 
   const mine = (req, res) => { const j = getJob(req.params.id); if (!j || !canAccessKey(j, req.key)) { err(res, 404, 'not_found', 'Esse trabalho não existe.'); return null; } return j; };
