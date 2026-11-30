@@ -1,6 +1,11 @@
 // Loads xgplayer (ByteDance, MIT) once, served locally from /vendor, and registers a European Portuguese
 // translation. The UMD bundle exposes window.Player (with Player.Plugin, Player.I18N) and the HLS plugin
 // exposes window.HlsPlayer.
+import { loadCss } from './load-css.js';
+
+// The stylesheet comes from jsDelivr (same file as in node_modules; keep version and hash in step with package.json,
+// test/css.test.js checks it). Scripts are never loaded from other sites.
+const CSS = { cdn: 'https://cdn.jsdelivr.net/npm/xgplayer@3.0.27/dist/index.min.css', integrity: 'sha384-J9IIJJcKN9QwtpV5lbMpbWIAhesS3zeHLDvi2HHU6vui48vgbAmAY/Eil+ZN+vPr' };
 const loaded = new Map();
 function script(src) {
   if (!loaded.has(src)) loaded.set(src, new Promise((resolve, reject) => {
@@ -10,13 +15,6 @@ function script(src) {
   }));
   return loaded.get(src);
 }
-function css(href) {
-  if (document.querySelector(`link[href="${href}"]`)) return;
-  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href;
-  const ours = document.querySelector('link[rel="stylesheet"]'); // load before the app's own CSS so ours wins
-  if (ours) ours.before(l); else document.head.append(l);
-}
-
 export const PT = {
   LANG: 'pt',
   TEXT: {
@@ -39,8 +37,7 @@ export const PT = {
 };
 
 export async function loadXgplayer() {
-  css('/vendor/xgplayer.css');
-  await script('/vendor/xgplayer.js');
+  await Promise.all([loadCss('/vendor/xgplayer.css', CSS), script('/vendor/xgplayer.js')]);
   const P = window.Player;
   if (!P.__flwPt) { P.I18N.use(PT); P.__flwPt = true; }
   return P;

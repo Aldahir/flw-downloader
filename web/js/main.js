@@ -9,7 +9,6 @@ import { AppHeader } from './components/app-header.js';
 import { AppFooter } from './components/app-footer.js';
 import { CookieNotice } from './components/cookie-notice.js';
 import { loadModels } from './components/models-panel.js';
-import { loadHealth } from './components/health-panel.js';
 import { loadLimits } from './lib/limits.js';
 
 // Each page is its own module, downloaded only when it is first opened (code split by page).
@@ -23,9 +22,10 @@ const PAGES = {
   precos: () => import('./pages/pricing.js').then((m) => m.PricingPage),
   termos: () => import('./pages/terms.js').then((m) => m.TermsPage),
   privacidade: () => import('./pages/privacy.js').then((m) => m.PrivacyPage),
+  contacto: () => import('./pages/contact.js').then((m) => m.ContactPage),
   reembolsos: () => import('./pages/refunds.js').then((m) => m.RefundsPage),
 };
-const TITLES = { home: 'Transferir', historico: 'Histórico', api: 'API', conta: 'O meu perfil', ferramentas: 'Ferramentas', admin: 'Admin', precos: 'Preços', termos: 'Termos e condições', privacidade: 'Política de privacidade', reembolsos: 'Cancelamento e reembolso' };
+const TITLES = { home: 'Transferir', historico: 'Histórico', api: 'API', conta: 'O meu perfil', ferramentas: 'Ferramentas', admin: 'Admin', precos: 'Preços', termos: 'Termos e condições', privacidade: 'Política de privacidade', reembolsos: 'Cancelamento e reembolso', contacto: 'Contacto' };
 let offs = [];
 const ctx = { route: parse(), on: (topic, fn) => offs.push(on(topic, fn)), cleanup: (fn) => offs.push(fn) };
 
@@ -71,7 +71,4 @@ window.addEventListener('hashchange', () => { const k = parse().page; render(); 
   document.body.append(AppHeader(ctx), main, AppFooter(), CookieNotice());
   last = ctx.route.page; await render(); emit('user');
   on('user', () => { loadLimits(); });
-  // Not needed for the first screen: fetched afterwards, in parallel.
-  loadHealth().catch(() => {});
-  setInterval(() => { if (document.visibilityState === 'visible') loadHealth().catch(() => {}); }, 5000);
 })();

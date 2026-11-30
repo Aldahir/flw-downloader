@@ -10,6 +10,7 @@
     "doctor": "node scripts/doctor.js",
     "test": "node --test --test-concurrency=1 \"test/**/*.test.js\"",
     "account": "node scripts/account.js",
+    "emails:preview": "node scripts/emails-preview.js",
     "db:setup": "node scripts/db.js setup",
     "db:status": "node scripts/db.js status"
   },

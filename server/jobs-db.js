@@ -5,7 +5,7 @@ const when = (ms) => (ms ? new Date(ms) : null);
 export function createJobsDb(pool) {
   const seen = new Map(); // job id -> last recorded signature, so progress ticks don't hit the database
   async function record(job) {
-    if (job.kind === 'model') return;
+    if (job.kind === 'model' || !job.userId) return; // downloads without an account leave no record
     const sig = [job.status, job.title, job.error, job.stage, job.userId].join('|');
     if (seen.get(job.id) === sig) return; seen.set(job.id, sig);
     const done = ['done', 'error', 'cancelled', 'interrupted'].includes(job.status);

@@ -6,7 +6,7 @@ const CSP = [
   "default-src 'self'",
   "script-src 'self' 'wasm-unsafe-eval'",
   "worker-src 'self' blob:",
-  "style-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
   "img-src 'self' data: blob: https:",
   "media-src 'self' blob: https: http:",
   "connect-src 'self' blob: https:",
@@ -27,6 +27,7 @@ export function securityHeaders() {
       'Cross-Origin-Opener-Policy': 'same-origin',
       // Camera only for the QR reader; nothing else is ever requested.
       'Permissions-Policy': 'camera=(self), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()',
+      ...(/^https:/i.test(process.env.PUBLIC_URL || '') && { 'Strict-Transport-Security': 'max-age=31536000' }),
     });
     next();
   };

@@ -34,7 +34,7 @@ test('the global cap allows 5 in parallel, the rest queue in order, and cancel w
 });
 
 test('a finished job gets expiresAt from its ttlMinutes, and the sweeper deletes files past it', async () => {
-  const j = jobs.newJob({ title: 't', ttlMinutes: 60 });
+  const j = jobs.newJob({ title: 't', ttlMinutes: 60, userId: 'u1' });
   await jobs.enqueue(j, () => Promise.resolve());
   assert.equal(j.status, 'done');
   assert.ok(j.expiresAt > Date.now());
@@ -110,17 +110,23 @@ test('jobs are only visible to the account that owns them', () => {
   assert.equal(canAccess(mine, { id: 'u1' }), true);
   assert.equal(canAccess(mine, { id: 'u2' }), false);
   assert.equal(canAccess(mine, null), false);
-  assert.equal(canAccess(anon, null), true);
+  assert.equal(canAccess(anon, null), false); // no owner at all: nobody
+  const visitor = { id: 'd', kind: 'download', userId: null, anonId: 'h1' };
+  assert.equal(canAccess(visitor, null, 'h1'), true); assert.equal(canAccess(visitor, null, 'h2'), false); assert.equal(canAccess(visitor, null), false);
+  assert.equal(canAccess(mine, null, 'h1'), false);
   assert.equal(canAccess(anon, { id: 'u1' }), false);
   assert.equal(canAccess(model, { id: 'u9' }), true);
   assert.equal(ownerId(null), null);
 });
 
-test('disowning keeps the files and makes them visible without an account; removeOwned deletes', () => {
-  const a = jobs.newJob({ userId: 'u7' }), b = jobs.newJob({ userId: 'u7' });
-  fs.writeFileSync(path.join(a.dir, 'x.mp4'), 'x');
-  jobs.disownJobs('u7');
-  assert.equal(jobs.canAccess(a, null), true); assert.ok(fs.existsSync(path.join(a.dir, 'x.mp4')));
-  const c = jobs.newJob({ userId: 'u8' }); jobs.removeOwned('u8');
+test('removeOwned deletes every job of that account only', () => {
+  const b = jobs.newJob({ userId: 'u7' }), c = jobs.newJob({ userId: 'u8' }); jobs.removeOwned('u8');
   assert.equal(jobs.getJob(c.id), undefined); assert.ok(jobs.getJob(b.id));
+});
+
+test('without an account nothing is kept after it expires; accounts keep the record', () => {
+  const past = Date.now() - 1000;
+  const anon = jobs.newJob({ anonId: 'h1', status: 'done', expiresAt: past }), acc = jobs.newJob({ userId: 'u9', status: 'done', expiresAt: past }), fresh = jobs.newJob({ anonId: 'h1', status: 'done', expiresAt: Date.now() + 60_000 });
+  jobs.sweepExpired();
+  assert.equal(jobs.getJob(anon.id), undefined); assert.ok(!fs.existsSync(anon.dir)); assert.equal(jobs.getJob(acc.id).status, 'expired'); assert.ok(jobs.getJob(fresh.id));
 });

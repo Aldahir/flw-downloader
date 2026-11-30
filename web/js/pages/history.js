@@ -34,7 +34,7 @@ export function HistoryPage(ctx) {
     older.hidden = !store.jobsHasMore;
   }
   ctx.on('jobs', draw); draw();
-  return h('div', { class: 'wrap', style: 'padding-bottom:48px' },
-    h('div', { class: 'page-head' }, h('h1', { style: 'font-size:clamp(1.8rem,4vw,2.6rem)' }, 'Histórico'), h('p', {}, 'Tudo o que descarregaste ou abriste. Os ficheiros ficam disponíveis durante o prazo do teu plano; o registo fica no histórico.')),
+  return h('div', { class: 'wrap' },
+    h('div', { class: 'page-head' }, h('h1', {}, 'Histórico'), h('p', {}, 'Tudo o que descarregaste ou abriste. Os ficheiros ficam disponíveis durante o prazo do teu plano; o registo fica no histórico.')),
     h('div', { class: 'filters' }, chips, h('div', { class: 'row' }, h('div', { class: 'search' }, icon('search'), search), status)), list.el, h('div', { class: 'row', style: 'justify-content:center;margin-top:16px' }, older));
 }

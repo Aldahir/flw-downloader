@@ -3,7 +3,7 @@ import { jobList, store } from '../lib/store.js';
 import { mediaOf, fmtSize, isActive } from '../lib/format.js';
 import { toast } from '../lib/toast.js';
 import { api } from '../lib/api.js';
-import { put } from '../lib/jobs-sync.js';
+import { put, watchSaved } from '../lib/jobs-sync.js';
 import { isPro, proOnly } from '../lib/limits.js';
 import { loadXgplayer, loadHls } from '../lib/xgplayer.js';
 import { openFound } from '../components/found-dialog.js';
@@ -52,7 +52,7 @@ export function PlayerPanel(ctx) {
   const stage = h('div', { class: 'pl-stage' });
   const input = h('input', { type: 'file', accept: 'video/*,audio/*,.mkv,.avi,.flv,.ts,.mov,.wmv,.mts,.m2ts,.3gp,.ogv,.hevc,.h265', hidden: true, onchange: () => { const f = input.files[0]; if (f) open({ name: f.name, size: f.size, url: own(f), local: true, getBlob: async () => f }); input.value = ''; } });
 
-  // ---- sources: this computer, the history, a link ----
+  // ---- sources: the visitor's device, the history, a link ----
   const historyFiles = () => jobList().filter((j) => !isActive(j)).flatMap((j) => mediaOf(j).map((f) => ({ ...f, job: j.title || j.id, jobId: j.id, quality: j.quality })));
   const fromJob = (f) => ({ name: f.name, size: f.size, url: f.url, jobId: f.jobId, file: f.name, getBlob: async () => (await fetch(f.url)).blob() });
   const histSel = h('select', { class: 'input', 'aria-label': 'Abrir do histórico', onchange: () => { const f = historyFiles()[Number(histSel.value)]; if (f) open(fromJob(f)); histSel.value = ''; } });
@@ -81,6 +81,7 @@ export function PlayerPanel(ctx) {
     token++; const my = token; killFF(); review?.destroy(); review = null; form = null; destroyPlayer();
     source = src; fill(tools); fill(status, h('p', { class: 'mut' }, 'A abrir…'));
     fill(head, h('strong', { class: 'pl-title' }, src.name), src.external ? h('span', { class: 'pill' }, 'Link externo') : null, src.converted ? h('span', { class: 'pill ok' }, 'Convertido no navegador') : null,
+      src.jobId && !store.user ? h('a', { class: 'btn sm', href: `${src.url}?dl=1`, download: src.name, title: 'Sem conta, o ficheiro é apagado do servidor depois de o guardares', onclick: watchSaved }, icon('download'), 'Guardar e apagar do servidor') : null,
       h('button', { class: 'btn soft sm', onclick: () => { token++; source = null; review?.destroy(); review = null; form = null; fill(head); fill(status); fill(tools); empty(); } }, 'Fechar'));
     fill(stage, h('div', { class: 'pl-grid' }, main, side));
     const box = h('div', { class: 'pl-xg' }); fill(host, box);
@@ -101,7 +102,7 @@ export function PlayerPanel(ctx) {
       screenShot: { saveImg: true, quality: 0.92, type: 'image/png', format: '.png' },
       keyShortcut: true, closeVideoClick: false, startTime: at,
       icons: { screenshotIcon: SVG('<path d="M14.5 4h-5L8 6H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3Z"/><circle cx="12" cy="12.5" r="3.5"/>') },
-      ignores: AUDIO_RE.test(src.name) || narrow ? ['screenShot', 'pip', 'rotate', ...(narrow ? ['download'] : [])] : [],
+      ignores: [...(AUDIO_RE.test(src.name) || narrow ? ['screenShot', 'pip', 'rotate'] : []), ...(narrow || (src.jobId && !store.user) ? ['download'] : [])],
       plugins, flwsubs: {}, ...Object.fromEntries(ours.map((n) => [n, clickCfg(n)])),
     });
     window.__flwPlayer = xg; // handy for debugging in the console
@@ -118,7 +119,7 @@ export function PlayerPanel(ctx) {
       const v = xg.media;
       if (!AUDIO_RE.test(src.name) && v && v.videoWidth === 0 && !src.hls) return fail('novideo');
       settled = true;
-      fill(status, h('p', { class: 'msg ok' }, src.converted ? 'Convertido no navegador. Continua tudo no teu computador.' : src.external ? 'A reproduzir diretamente do link.' : 'A reproduzir com o teu navegador, sem converter.'));
+      fill(status, h('p', { class: 'msg ok' }, src.converted ? 'Convertido no navegador. Continua tudo no teu aparelho.' : src.external ? 'A reproduzir diretamente do link.' : 'A reproduzir com o teu navegador, sem converter.'));
     });
     drawSide();
   }
@@ -249,8 +250,8 @@ export function PlayerPanel(ctx) {
     if (!source.getBlob) { fill(status, h('p', { class: 'msg bad' }, 'O navegador não consegue reproduzir este link. Se for a página de um vídeo, cola-a no campo do link para o descarregar.')); return; }
     fill(status, h('div', { class: 'msg warn' }, h('strong', {}, 'O teu navegador não consegue reproduzir este formato. '),
       why === 'novideo' ? 'O som funciona, mas o vídeo usa um codec que ele não conhece. ' : 'O contentor ou o codec não é suportado. ',
-      'Posso converter aqui mesmo, no navegador (descarrega o codec FFmpeg uma vez, cerca de 31 MB). O ficheiro não sai do teu computador.',
-      big ? h('div', { style: 'margin-top:6px' }, `Este ficheiro é grande (${fmtSize(source.size)}): a conversão no navegador pode falhar por falta de memória. Se acontecer, converte-o com o FFmpeg instalado no computador.`) : null));
+      'Posso converter aqui mesmo, no navegador (descarrega o codec FFmpeg uma vez, cerca de 31 MB). O ficheiro não sai do teu aparelho.',
+      big ? h('div', { style: 'margin-top:6px' }, `Este ficheiro é grande (${fmtSize(source.size)}): a conversão no navegador pode falhar por falta de memória. Se acontecer, converte-o com o FFmpeg instalado no teu aparelho.`) : null));
     fill(tools, h('button', { class: 'btn', onclick: convert }, icon('play'), 'Converter e reproduzir'));
   }
   async function engine(my) {
@@ -304,7 +305,7 @@ export function PlayerPanel(ctx) {
   // ---- drag and drop ----
   const over = (e) => { e.preventDefault(); stage.classList.add('drag'); };
   stage.addEventListener('dragover', over); stage.addEventListener('dragleave', () => stage.classList.remove('drag'));
-  stage.addEventListener('drop', (e) => { e.preventDefault(); stage.classList.remove('drag'); const f = e.dataTransfer.files[0]; if (f) open({ name: f.name, size: f.size, url: own(f), local: true, getBlob: async () => f }); else toast('Arrasta um ficheiro do teu computador.', 'bad'); });
+  stage.addEventListener('drop', (e) => { e.preventDefault(); stage.classList.remove('drag'); const f = e.dataTransfer.files[0]; if (f) open({ name: f.name, size: f.size, url: own(f), local: true, getBlob: async () => f }); else toast('Arrasta um ficheiro do teu aparelho.', 'bad'); });
 
   // ---- keep in sync with jobs (new downloads, transcription progress) and the plan ----
   ctx.on('jobs', () => {
@@ -326,7 +327,7 @@ export function PlayerPanel(ctx) {
     if (f) open(fromJob({ ...f, jobId }));
   }
   return h('div', { class: 'panel' }, h('h2', {}, 'Leitor de vídeo'),
-    h('p', {}, 'Reproduz vídeos e áudios de qualquer formato, do teu histórico, do teu computador ou de um link. Velocidade, captura de ecrã, imagem na imagem e ecrã inteiro. Com o Pro: muda de qualidade, transcreve e edita as legendas sem sair do vídeo.'),
+    h('p', {}, 'Reproduz vídeos e áudios de qualquer formato, do teu histórico, do teu aparelho ou de um link. Velocidade, captura de ecrã, imagem na imagem e ecrã inteiro. Com o Pro: muda de qualidade, transcreve e edita as legendas sem sair do vídeo.'),
     h('div', { class: 'card pl-card' }, bar, stage, input));
 }
 

@@ -13,7 +13,7 @@ export async function api(path, opts = {}) {
   const p = (async () => {
     const r = await fetch(path, init); // same-origin: the session cookie travels with it
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw Object.assign(new Error(j.error || r.statusText), { detail: j.detail, status: r.status, upgrade: !!j.upgrade });
+    if (!r.ok) throw Object.assign(new Error(j.error || r.statusText), { detail: j.detail, status: r.status, upgrade: !!j.upgrade, activate: !!j.activate });
     return opts.withHeaders ? { data: j, headers: r.headers } : j;
   })();
   if (isGet && !opts.withHeaders) { inflight.set(path, p); p.finally(() => inflight.delete(path)).catch(() => {}); }

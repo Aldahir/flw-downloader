@@ -21,7 +21,7 @@ Legenda: ✅ feito · 🟡 feito o que é possível aqui; o resto depende de pro
 | 9 | Scripts de terceiros depois do carregamento | ✅ | Não há scripts de terceiros: tudo é servido pelo próprio servidor e a CSP proíbe scripts externos. |
 | 10 | Fontes locais com poucos pesos | ✅ | Só fontes do sistema (`--font` em `tokens.css`): zero downloads de fontes. |
 | 11 | Cache de ficheiros estáticos | ✅ | Ícones e bibliotecas (`/assets`, `/vendor`) com `max-age=7 dias`. O código da app usa `no-cache` + ETag (revalida com 304; atualizações chegam logo). HTML com `no-store`, porque traz dados da sessão. |
-| 12 | “A última instrução garante que os testes locais rodem perfeitamente” | ✅ | `npm test`: 112 testes passam localmente (incluem `test/compliance.test.js`). |
+| 12 | “A última instrução garante que os testes locais rodem perfeitamente” | ✅ | `npm test`: a bateria de testes passa (inclui `test/compliance.test.js`). |
 
 ### API
 
@@ -45,13 +45,13 @@ Legenda: ✅ feito · 🟡 feito o que é possível aqui; o resto depende de pro
 | 23 | Só as colunas necessárias | ✅ | Todos os `SELECT *` foram substituídos por listas de colunas (`auth.js`, `payments.js`, `qr-dynamic.js`). |
 | 24 | Pool de ligações | ✅ | `mysql2` com pool de 10 ligações (`server/db.js`). |
 | 25 | Cache em Redis | 🟡 | Cache de leitura (subscrição/plano, 30 s, invalidada ao aprovar pagamentos) em `server/cache.js`. Usa Redis se definires `REDIS_URL` e instalares `redis` (`npm i redis`); sem isso, usa memória. Não instalei um servidor Redis: não há versão oficial para Windows (em produção Linux: `apt install redis-server`). |
-| 26 | Servidor perto da base de dados | ✅ | App e MySQL estão na mesma máquina (127.0.0.1). Em produção, coloca-os na mesma região ou rede. |
+| 26 | Servidor perto da base de dados | ✅ | App e MySQL na mesma máquina ou na mesma rede privada. |
 
 ### Entrega e monitorização
 
 | # | Diretriz | Estado | Onde / como |
 |---|---|---|---|
-| 27 | Estáticos via CDN | 🟡 | Os cabeçalhos de cache já estão prontos para uma CDN (por exemplo Cloudflare à frente do Nginx). Não há CDN numa instalação local. |
+| 27 | Estáticos via CDN | 🟡 | O CSS do leitor vem do jsDelivr (com `integrity` e cópia no servidor se falhar). O CSS da app é um só ficheiro com hash no nome, guardado um ano. Quando houver domínio: pôr uma CDN à frente do Nginx. |
 | 28 | Várias instâncias | 🟡 | O `upstream` do Nginx está preparado. Mas a fila de trabalhos, o SSE e os ficheiros vivem no processo e no disco: **hoje só deve correr uma instância**. Para escalar é preciso mover a fila para Redis/BullMQ e os ficheiros para armazenamento partilhado (S3 ou similar). |
 | 29 | Remover dependências não usadas | ✅ | Auditadas: todas em uso. O `xgplayer-subtitles` foi removido. O `axe-core` é só de desenvolvimento. |
 | 30 | Rastrear pedidos lentos (OpenTelemetry) | 🟡 | Cabeçalho `Server-Timing` em todas as respostas, registo de pedidos acima de `SLOW_REQUEST_MS` e `/api/admin/slow` (`server/observability.js`). No Nginx: `rt=`/`urt=` no `access.log`. Não juntei o SDK OpenTelemetry (precisa de um coletor). |
@@ -89,15 +89,34 @@ Legenda: ✅ feito · 🟡 feito o que é possível aqui; o resto depende de pro
 - Já existiam: palavras-passe com scrypt, sessão em cookie HttpOnly, limite de tentativas de início de sessão, verificação de origem em todos os pedidos de escrita, `spawn` sem shell, IP guardado só como HMAC e utilizador MySQL só com acesso às bases da app.
 - **Integrações externas:** yt-dlp (contacta as plataformas, com timeout), Hugging Face (modelos, com timeout), SMTP (opcional, com timeouts), miniaturas das plataformas (com `referrerPolicy: no-referrer`). Não há outras integrações.
 
-## Pendentes conhecidos (texto e código ainda não coincidem)
+## Dados e contas
 
-- **Registos de pagamento:** a Privacidade diz que se conservam depois de apagar a conta, mas hoje são apagados em cascata; e o ficheiro do comprovativo em `uploads/payment-proofs/` fica no disco. Decidir a regra (obrigação fiscal) e alinhar.
-- **IP:** a app só guarda o HMAC, mas o `access.log` do Nginx regista o IP. Remover `$remote_addr` do formato ou declará-lo na Privacidade.
+- **Pagamentos** nunca são apagados (cancelar só muda o estado). Ao apagar a conta ficam desligados da pessoa (`former_account`); o comprovativo mantém-se e pode conter o nome de quem pagou.
+- **Apagar conta:** desativa já; a equipa conclui em `#/admin`; só conclui com SMTP configurado e sem pagamentos por confirmar; totais sem dados pessoais em `deleted_accounts`.
+- **Cópia dos dados:** pedido, recolha em segundo plano e aviso por email; ZIP disponível 7 dias.
+- **Sem conta:** downloads visíveis só no navegador que os pediu (cookie `flw_anon`), apagados ao guardar, sem registo.
+- **Início de sessão:** `server/login-lock.js` (8 tentativas; 15 min, 30 min, 1 h, 1 dia). O bloqueio é por email, por isso terceiros podem bloquear uma conta de propósito: desbloqueia-se com `npm run account -- reset <email>`.
+- **IP no Nginx:** máximo 48 h (`server/web-logs.js`, precisa de `NGINX_LOG_DIR`; também ao correr `start-servers.ps1`).
+- **Recuperar palavra-passe:** codigo de 6 digitos por email ou SMS (server/password-recovery.js, server/sms.js): 10 min, 5 tentativas, respostas iguais haja ou nao conta. Mudar o telefone pede a palavra-passe.
+- **Emails:** todos em `server/email-templates.js`; `npm run emails:preview` ou `#/admin`.
+
+## Emails, contacto e anúncios
+
+- **Ativação:** com `SMTP_URL` preenchido, cada conta nova é ativada com um código por email (30 minutos, 5 tentativas) e a palavra-passe. Sem `SMTP_URL`, a conta fica logo ativa, sem prova de que o email é da pessoa.
+- **Contacto, reclamação e devolução:** `#/contacto`; respostas em `#/admin`. Apagadas 24 meses depois da resposta.
+- **Anúncios** (`#/admin`): alteração de políticas (contas ativas), dados de pagamento (quem tem pagamentos por confirmar; sem IBAN no email) e novos planos (só newsletter).
+- **Felicitações:** aniversário a quem indicou dia e mês; Natal e Ano Novo a quem o pediu nas definições. A partir das 8h de Luanda, uma vez por ano.
+- **Armazenamento:** aviso aos 75% e quando fica cheio, com os planos maiores.
+
+## Pendentes conhecidos
+
+- **Armazenamento extra:** é vendido "por mês", mas acompanha o plano: mantém-se enquanto o plano for renovado sem interrupção.
+- Prazo legal de conservação dos pagamentos e comprovativos: confirmar.
 
 ## O que fica do teu lado
 
 1. Preencher `COMPANY_*` no `.env` (identidade legal da empresa).
 2. Pedir a revisão dos rascunhos de Termos, Privacidade e Reembolsos por um jurista, e confirmar as regras de reembolso.
 3. Verificar a obrigação de notificar o tratamento de dados à **APD** (ver `docs/legislacao-angolana.md`).
-4. Em produção: HTTPS, CDN, e Redis se quiseres cache partilhada.
+4. Ao ligar o domínio: `PUBLIC_URL=https://…` (ativa cookies `Secure` e HSTS), `server_name` e certificado no Nginx, CDN à frente, firewall sem acesso da app à rede privada, e Redis se quiseres cache partilhada.
 5. Testar num telemóvel real com rede lenta.

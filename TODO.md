@@ -48,7 +48,7 @@
 ## Depois
 - [ ] **API para vender** (ver decisões em aberto abaixo): alojar com HTTPS, domínio, CORS, termos de uso e política de direitos de autor para o download de vídeos, deteção de abuso, painel de utilização
 - [ ] QR dinâmicos (endereço curto editável + contagem de leituras): precisa de servidor sempre ligado e base de dados
-- [ ] QR: mais padrões e marcadores (como os da API do qr.io), gradientes, molduras com balão/telemóvel, lote (CSV → ZIP), histórico local de códigos criados
+- [ ] QR: mais padrões e marcadores (como os da API do qr.io), gradientes, molduras com balão/telemóvel, lote (CSV → ZIP), histórico de códigos criados
 - [ ] Testar e ajustar no Windows
 - [ ] Instalação guiada de componentes no browser (inclui FFmpeg com libass/codecs completos)
 - [ ] Extensão de browser
@@ -58,10 +58,10 @@
 - [ ] Email de notificação quando um pedido de pagamento é aprovado/rejeitado para o admin também (hoje só o utilizador recebe)
 
 ## Decisões em aberto (base de dados e conta)
-- Backups da base de dados e onde guardar: hoje só existe no MySQL deste computador
+- Backups da base de dados e onde guardar: definir onde guardar no servidor de produção
 - Recuperação de palavra-passe por email (precisa de `SMTP_URL` configurado) e verificação de email
-- Migrar os ficheiros (vídeos e fotos) para armazenamento na nuvem (S3/R2) quando o servidor for público — por agora é só disco local com quota/validade por plano
-- QR dinâmicos fora do computador: definir `PUBLIC_URL`, domínio e HTTPS
+- Migrar os ficheiros (vídeos e fotos) para armazenamento na nuvem (S3/R2) — por agora é o disco do servidor, com quota/validade por plano
+- Domínio (compra em breve): definir `PUBLIC_URL` com `https://`, `server_name` e certificado no Nginx
 
 ## Decisões em aberto (API)
 - Onde alojar e como limitar abusos do download de vídeos (direitos de autor, termos dos sites)

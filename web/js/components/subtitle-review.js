@@ -24,7 +24,7 @@ export function TranscribeForm({ jobId, file = '' }) {
     const installed = store.models.filter((m) => m.installed);
     if (!installed.some((m) => m.name === opts.model)) opts.model = installed[0]?.name || opts.model;
     fill(el, h('h3', {}, icon('captions'), ' Transcrever ou traduzir'),
-      !installed.length ? h('p', { class: 'msg warn' }, 'Ainda não tens nenhum modelo Whisper instalado. ', h('a', { href: '#/ferramentas/modelos' }, 'Instalar um modelo')) : null,
+      !installed.length ? h('p', { class: 'msg warn' }, 'A transcrição está indisponível de momento. ', store.user?.isAdmin ? h('a', { href: '#/ferramentas/modelos' }, 'Instalar um modelo') : null) : null,
       h('div', { class: 'row' },
         h('div', { style: 'flex:1 1 180px' }, select('model', store.models.map((m) => [m.name, `${m.label}${m.installed ? '' : ' (não instalado)'}`, !m.installed]))),
         h('div', { style: 'flex:1 1 180px' }, select('language', [['auto', 'Idioma: automático'], ['pt', 'Português'], ['en', 'English'], ['es', 'Español'], ['fr', 'Français'], ['de', 'Deutsch'], ['it', 'Italiano']]))),

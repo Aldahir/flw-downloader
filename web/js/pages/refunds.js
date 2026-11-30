@@ -4,7 +4,7 @@ import { S, P, UL, LegalHead, UPDATED, Company, contactLine, backToPrices } from
 // Cancellation and refund policy. DRAFT matching how payments work today (manual approval, no automatic
 // renewal): confirm the refund rules with a lawyer and the business before publishing.
 export function RefundsPage() {
-  return h('div', { class: 'wrap terms', style: 'padding-bottom:56px' },
+  return h('div', { class: 'wrap terms' },
     LegalHead('Cancelamento e reembolso', UPDATED, 'Como cancelar um pedido, o que acontece depois de pagares e quando há reembolso.'),
     S('r-antes', '1. Antes de pagares',
       UL('No checkout vês o resumo e decides se continuas. Nada é cobrado sem confirmares.', 'Depois de confirmares, o pedido fica “por aprovar”. Podes cancelá-lo em O meu perfil › Subscrição, sem custos, enquanto não for aprovado.')),

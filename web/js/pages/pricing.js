@@ -4,6 +4,8 @@ import { api } from '../lib/api.js';
 import { store } from '../lib/store.js';
 import { openCheckout, kz } from '../components/checkout-dialog.js';
 import { openAuth } from '../components/auth-dialog.js';
+import { Section } from '../lib/section.js';
+import { NewsletterBanner } from '../components/newsletter-card.js';
 
 // What changes between the free plan and any Pro plan, grouped (the Pro tiers only differ in storage,
 // days and API quotas, which the plan cards above already show).
@@ -41,13 +43,12 @@ const STEPS = [
   ['badge-check', 'Pro ativo', 'Confirmamos o pagamento e o plano fica ativo por 30 dias.'],
 ];
 
-const section = (id, eyebrow, title, intro, ...body) => h('section', { class: 'pr-section', 'aria-labelledby': id },
-  h('header', { class: 'pr-head' }, eyebrow ? h('span', { class: 'pr-eyebrow' }, eyebrow) : null, h('h2', { id }, title), intro ? h('p', { class: 'mut' }, intro) : null), body);
+const section = (id, eyebrow, title, intro, ...body) => Section(id, { eyebrow, title, intro }, body);
 
 export function PricingPage(ctx) {
-  const root = h('div', { class: 'wrap pricing', style: 'padding-bottom:72px' });
-  const head = h('div', { class: 'page-head pr-hero' },
-    h('h1', { style: 'font-size:clamp(1.9rem,4.4vw,2.8rem)' }, 'Preços e benefícios'),
+  const root = h('div', { class: 'wrap' }); const news = NewsletterBanner(ctx);
+  const head = h('div', { class: 'page-head' },
+    h('h1', {}, 'Preços e benefícios'),
     h('p', {}, 'Começa grátis. Passa para o Pro quando precisares de downloads sem limite, qualidade máxima e legendas com IA. Pagamento em Kz, por Multicaixa Express ou transferência.'));
   fill(root, head, h('div', { style: 'margin-top:32px' }, Skeleton({ lines: 1, cards: 4 })));
 
@@ -69,7 +70,7 @@ export function PricingPage(ctx) {
       return h('article', { class: `card price-card${featured ? ' featured' : ''}${mine ? ' ok' : ''}`, 'aria-label': `Plano ${p.label}` },
         featured ? h('span', { class: 'pill price-tag' }, 'Mais escolhido') : null,
         h('div', { class: 'price-top' },
-          h('h3', { class: 'price-name' }, p.label),
+          h('h2', { class: 'price-name' }, p.label),
           h('p', { class: 'price-amount' }, free ? h('b', {}, 'Grátis') : [h('b', {}, kz(p.price)), h('span', { class: 'mut small' }, ' / 30 dias')])),
         h('ul', { class: 'price-list' }, p.benefits.map((t) => h('li', {}, icon('check'), h('span', {}, t)))),
         h('div', { class: 'price-action' }, action));
@@ -77,7 +78,7 @@ export function PricingPage(ctx) {
     const mark = (v) => (v === true ? h('span', { class: 'cmp-yes' }, icon('check'), h('span', { class: 'sr-only' }, 'Incluído'))
       : v === false ? h('span', { class: 'cmp-no' }, h('span', { 'aria-hidden': 'true' }, '—'), h('span', { class: 'sr-only' }, 'Não incluído')) : h('span', { class: 'cmp-txt' }, v));
 
-    const table = h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl plan-cmp' },
+    const table = h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl tbl-text plan-cmp' },
       h('caption', { class: 'sr-only' }, 'Comparação entre o plano Gratuito e os planos Pro'),
       h('thead', {}, h('tr', {},
         h('th', { scope: 'col', class: 'cmp-feature' }, h('span', { class: 'sr-only' }, 'Funcionalidade')),
@@ -88,13 +89,14 @@ export function PricingPage(ctx) {
         rows.map(([f, a, b]) => h('tr', {}, h('th', { scope: 'row' }, f), h('td', {}, mark(a)), h('td', { class: 'cmp-pro' }, mark(b))))))));
 
     fill(root, head,
-      !store.user ? h('p', { class: 'msg warn pr-note' }, 'Para comprar um plano precisas de uma conta. ', h('button', { class: 'linkish', onclick: () => openAuth('login') }, 'Entrar'), ' ou ', h('button', { class: 'linkish', onclick: () => openAuth('register') }, 'criar conta grátis'), '.') : null,
+      !store.user ? h('p', { class: 'msg warn' }, 'Para comprar um plano precisas de uma conta. ', h('button', { class: 'linkish', onclick: () => openAuth('login') }, 'Entrar'), ' ou ', h('button', { class: 'linkish', onclick: () => openAuth('register') }, 'criar conta grátis'), '.') : null,
       h('div', { class: 'price-grid' }, card(cat.free, { free: true }), cat.plans.map((p) => card(p, { featured: p.id === 'pro_plus' }))),
       section('pr-cmp', 'Comparar', 'Gratuito ou Pro?', 'Os três planos Pro têm as mesmas funções; mudam o armazenamento, os dias de validade e as quotas da API.', table),
       section('pr-pay', 'Pagamento', 'Como pagar', 'Sem cartão e sem subscrições automáticas. Pagas em Kz e nós ativamos o plano.',
-        h('ol', { class: 'pr-steps' }, STEPS.map(([ic, t, d], i) => h('li', { class: 'card' }, h('span', { class: 'num' }, i + 1), h('div', {}, h('h3', {}, icon(ic), ' ', t), h('p', { class: 'mut small' }, d)))))),
+        h('ol', { class: 'steps' }, STEPS.map(([ic, t, d], i) => h('li', {}, h('span', { class: 'num' }, i + 1), h('div', {}, h('h3', {}, icon(ic), t), h('p', { class: 'mut small' }, d)))))),
       section('pr-faq', 'Dúvidas', 'Perguntas frequentes', null,
         h('div', { class: 'faq' }, FAQ.map(([q, a]) => h('details', { class: 'card' }, h('summary', {}, q), h('p', { class: 'mut' }, a))))),
+      news,
       h('p', { class: 'mut small pr-foot' }, 'Ao comprar aceitas os ', h('a', { href: '#/termos' }, 'Termos e condições'), '. Preços em Kwanzas (Kz).'));
   }
   ctx.on('user', draw); draw();

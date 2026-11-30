@@ -10,7 +10,7 @@ const feat = ([ic, t, d]) => h('div', { class: 'feat' }, h('span', { class: 'fi'
 export function HomeSections() {
   const go = (id) => (e) => { e.preventDefault(); location.hash = id; };
   return h('div', {},
-    sec('feat', 'Tudo para os teus vídeos', 'Do link ao ficheiro, e do ficheiro às legendas, no teu computador.',
+    sec('feat', 'Tudo para os teus vídeos', 'Do link ao ficheiro, e do ficheiro às legendas, num só sítio.',
       h('div', { class: 'feat-grid' }, [
         ['download', 'Vídeo ou só áudio', 'Escolhe a qualidade, ou extrai o áudio em MP3. Vês o tamanho aproximado antes de descarregar.'],
         ['layers', 'Playlists inteiras', 'Descarrega as primeiras N de uma playlist, com progresso global e velocidade.'],
@@ -36,8 +36,8 @@ export function HomeSections() {
 
     sec('static', 'Estáticos ou dinâmicos?', 'Os dois parecem iguais, mas comportam-se de forma diferente.',
       h('div', { class: 'cmp' },
-        h('div', { class: 'card' }, h('span', { class: 'pill ok' }, 'Disponível'), h('h3', { style: 'margin-top:10px' }, 'Estáticos'), h('p', { class: 'mut' }, 'A informação fica dentro da imagem. Nunca expiram, não dependem de nenhum servidor e funcionam offline. Ideais para Wi-Fi, contactos, texto e links que não mudam.')),
-        h('div', { class: 'card' }, h('span', { class: 'pill ok' }, 'Disponível com conta'), h('h3', { style: 'margin-top:10px' }, 'Dinâmicos'), h('p', { class: 'mut' }, 'Apontam para um endereço curto que podes mudar depois sem reimprimir, e permitem contar leituras. Precisam de um servidor sempre ligado, por isso ainda não estão nesta versão.')))),
+        h('div', { class: 'card' }, h('span', { class: 'pill ok' }, 'Disponível'), h('h3', { style: 'margin-top:10px' }, 'Estáticos'), h('p', { class: 'mut' }, 'A informação fica dentro da imagem. Nunca expiram, não dependem de nenhum servidor e funcionam sem internet. Ideais para Wi-Fi, contactos, texto e links que não mudam.')),
+        h('div', { class: 'card' }, h('span', { class: 'pill ok' }, 'Disponível com conta'), h('h3', { style: 'margin-top:10px' }, 'Dinâmicos'), h('p', { class: 'mut' }, 'Apontam para um endereço curto que podes mudar depois sem reimprimir, e permitem contar leituras. Crias e geres os teus em O meu perfil › Códigos QR.')))),
 
     h('section', { class: 'section', 'aria-labelledby': 'apicta' }, h('div', { class: 'wrap' }, h('div', { class: 'band' }, h('div', { class: 'band-in' },
       h('h2', { id: 'apicta' }, 'Leva isto para os teus programas'),

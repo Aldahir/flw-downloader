@@ -14,6 +14,11 @@ export async function sweepPersonalData(pool, r = RETENTION) {
     loginEvents: await q('DELETE FROM login_events WHERE at < NOW(3) - INTERVAL ? DAY', [r.loginEventsDays]),
     mailLog: await q('DELETE FROM mail_log WHERE created_at < NOW(3) - INTERVAL ? DAY', [r.mailLogDays]),
     downloadUsage: await q('DELETE FROM download_usage WHERE day < CURRENT_DATE - INTERVAL ? DAY', [r.downloadUsageDays]),
+    loginLocks: await q('DELETE FROM login_locks WHERE GREATEST(until_ms, updated_ms) < ?', [Date.now() - 2 * 86_400_000]),
+    throttles: await q('DELETE FROM throttles WHERE last_ms < ? AND start_ms < ?', [Date.now() - 2 * 86_400_000, Date.now() - 2 * 86_400_000]),
+    resets: await q('DELETE FROM password_resets WHERE expires_ms < ?', [Date.now()]),
+    pendingAccounts: await q("DELETE FROM users WHERE status='pending' AND created_at < NOW(3) - INTERVAL 7 DAY"),
+    tickets: await q("DELETE FROM tickets WHERE status='closed' AND closed_at < NOW(3) - INTERVAL 24 MONTH"),
     qrScans: await q('DELETE FROM qr_scans WHERE at < NOW(3) - INTERVAL ? DAY', [r.qrScansDays]),
   };
 }

@@ -4,7 +4,7 @@ import { api } from '../lib/api.js';
 import { toast } from '../lib/toast.js';
 import { openCheckout } from './checkout-dialog.js';
 
-const STATUS = { pending: ['Por aprovar', ''], approved: ['Aprovado', 'ok'], rejected: ['Rejeitado', 'bad'] };
+const STATUS = { pending: ['Por aprovar', ''], approved: ['Aprovado', 'ok'], rejected: ['Rejeitado', 'bad'], cancelled: ['Cancelado', ''] };
 const fmtMB = (mb) => (mb >= 1024 ? `${(mb / 1024).toFixed(mb % 1024 ? 1 : 0)} GB` : `${mb} MB`);
 
 export function SubscriptionTab() {
@@ -21,7 +21,7 @@ export function SubscriptionTab() {
       const current = p.id === s.plan;
       return h('article', { class: `card${current ? ' ok' : ''}` }, h('h3', {}, p.label), h('p', { class: 'mut' }, `${p.price} Kz/mês`),
         h('ul', { class: 'files' }, p.benefits.map((t) => h('li', {}, h('span', {}, icon('check'), ' ', t)))),
-        current ? h('span', { class: 'pill ok' }, 'O teu plano') : h('button', { class: 'btn sm', onclick: () => buy('plan', p.id, p.label, p.price, p.benefits) }, icon('zap'), 'Atualizar'));
+        current ? h('div', { class: 'row' }, h('span', { class: 'pill ok' }, 'O teu plano'), h('button', { class: 'btn soft sm', onclick: () => buy('plan', p.id, p.label, p.price, p.benefits) }, 'Renovar mais 30 dias')) : h('button', { class: 'btn sm', onclick: () => buy('plan', p.id, p.label, p.price, p.benefits) }, icon('zap'), 'Atualizar'));
     };
     const addonCard = (a) => h('article', { class: 'card' }, h('h3', {}, a.label), h('p', { class: 'mut' }, `${a.price} Kz/mês`),
       h('button', { class: 'btn sm', onclick: () => buy('storage_addon', a.id, a.label, a.price) }, icon('layers'), 'Comprar'));
@@ -40,8 +40,9 @@ export function SubscriptionTab() {
 
     fill(root, h('h2', {}, 'Subscrição'),
       h('div', { class: 'card' }, h('div', { class: 'row', style: 'justify-content:space-between' },
-        h('div', {}, h('span', { class: 'pill ok' }, s.status === 'active' ? 'Ativa' : s.status), h('h3', { style: 'margin-top:8px;font-size:1.4rem' }, `Plano ${s.limits.label}`),
-          s.renewsAt ? h('p', { class: 'mut small' }, `Renova a ${new Date(s.renewsAt).toLocaleDateString('pt-PT', { dateStyle: 'long' })}`) : null)),
+        h('div', {}, h('span', { class: 'pill ok' }, s.status === 'active' ? 'Ativa' : s.status === 'expired' ? 'Plano terminado' : s.status), h('h3', { style: 'margin-top:8px;font-size:1.4rem' }, `Plano ${s.limits.label}`),
+          s.renewsAt ? h('p', { class: 'mut small' }, `Termina a ${new Date(s.renewsAt).toLocaleDateString('pt-PT', { dateStyle: 'long' })}. Não renova sozinho.`) : null,
+          s.endedPlan ? h('p', { class: 'msg warn' }, `O teu plano ${cat.plans.find((p) => p.id === s.endedPlan)?.label || 'Pro'} terminou a ${new Date(s.endedAt).toLocaleDateString('pt-PT', { dateStyle: 'long' })}. Estás no plano gratuito.`) : null)),
         h('ul', { class: 'files' }, s.limits.benefits.map((t) => h('li', {}, h('span', {}, icon('check'), ' ', t))))),
       h('div', { class: 'card' }, h('h3', {}, 'Armazenamento'), h('p', { class: 'mut small' }, `${s.storage.usedMB} MB de ${fmtMB(s.storage.quotaMB)} usados`),
         bar(s.storage.pct, s.storage.pct >= 100 ? 'bad' : s.storage.pct >= 80 ? 'warn' : '', 'Armazenamento usado'),

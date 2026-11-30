@@ -37,7 +37,7 @@ export function createV1({ keys, tools, startDownload, validUrl, getJob, remove,
 
   r.post('/videos', limited('videos'), async (req, res) => {
     const { url, kind = 'video', height } = req.body || {};
-    if (!validUrl(url)) return err(res, 400, 'invalid_parameter', '"url" tem de ser um endereço http ou https.');
+    if (!await validUrl(url)) return err(res, 400, 'invalid_parameter', '"url" tem de ser um endereço http ou https.');
     if (!['video', 'audio'].includes(kind)) return err(res, 400, 'invalid_parameter', '"kind" tem de ser "video" ou "audio".');
     if (height != null && (!Number.isInteger(height) || height < 144 || height > 4320)) return err(res, 400, 'invalid_parameter', '"height" tem de ser um inteiro entre 144 e 4320.');
     const t = tools(); if (!t.ytdlp || !t.ffmpeg) return err(res, 503, 'unavailable', 'O servidor ainda não tem o yt-dlp e o FFmpeg instalados.');

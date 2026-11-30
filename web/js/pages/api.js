@@ -1,4 +1,5 @@
 import { h, icon, fill } from '../lib/dom.js';
+import { NewsletterBanner } from '../components/newsletter-card.js';
 import { api } from '../lib/api.js';
 import { store, on } from '../lib/store.js';
 import { toast } from '../lib/toast.js';
@@ -69,7 +70,7 @@ function Keys(ctx) {
   let list = [], fresh = null, err = '';
   async function load() { if (!store.user) { draw(); return; } try { list = (await api('/api/auth/keys')).keys; } catch (e) { err = e.message; } draw(); }
   function draw() {
-    if (!store.user) return fill(box, h('h2', {}, 'As tuas chaves de API'), h('p', { class: 'mut' }, 'Cria uma conta (é grátis e fica no teu computador) para gerar a tua primeira chave.'),
+    if (!store.user) return fill(box, h('h2', {}, 'As tuas chaves de API'), h('p', { class: 'mut' }, 'Cria uma conta grátis para gerar a tua primeira chave.'),
       h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => openAuth('register') }, icon('key-round'), 'Criar conta e obter chave'), h('button', { class: 'btn line', onclick: () => openAuth('login') }, 'Já tenho conta')));
     const name = h('input', { class: 'input', placeholder: 'Nome da chave (ex.: o meu site)', maxlength: 40, 'aria-label': 'Nome da chave', style: 'flex:1 1 220px' });
     fill(box, h('h2', {}, 'As tuas chaves de API'), err ? h('p', { class: 'msg bad', role: 'alert' }, err) : null,
@@ -86,13 +87,14 @@ export function ApiPage(ctx) {
   const why = [['zap', 'Um pedido, um resultado', 'JSON simples e uma chave. Sem SDKs, sem OAuth, sem formulários.'], ['lock-keyhole', 'Privacidade por defeito', 'Não guardamos o conteúdo dos teus códigos QR. Os vídeos ficam num espaço só teu e apagas quando quiseres.'],
     ['layers', 'O mesmo motor da app', 'O que vês no gerador é o que a API devolve: mesmas formas, cores, molduras e logótipo.'], ['refresh-cw', 'Limites claros', 'Quota diária visível em cada resposta (X-RateLimit-Remaining). Pedidos inválidos não gastam quota.'],
     ['badge-check', 'Erros que se leem', 'Cada erro diz o que correu mal e como corrigir, em português.'], ['globe', 'Muitas plataformas', 'YouTube, Instagram, TikTok, Facebook, X, Vimeo e muitas outras, graças ao yt-dlp.']];
-  return h('div', { class: 'wrap', style: 'padding-bottom:64px' },
-    h('div', { class: 'page-head' }, h('p', { class: 'eyebrow' }, 'Para programadores'), h('h1', { style: 'font-size:clamp(2rem,5vw,3.2rem)' }, 'Automatiza os teus ', h('span', { class: 'hl' }, 'códigos QR'), ' e downloads de vídeo'),
+  return h('div', { class: 'wrap' },
+    h('div', { class: 'page-head' }, h('p', { class: 'eyebrow' }, 'Para programadores'), h('h1', {}, 'Automatiza os teus ', h('span', { class: 'hl' }, 'códigos QR'), ' e downloads de vídeo'),
       h('p', {}, 'Cria códigos QR estáticos e descarrega vídeos online com a mesma API. Uma chave, JSON e pronto.'),
       h('div', { class: 'row', style: 'margin-top:12px' }, h('a', { class: 'btn', href: '#chaves', onclick: (e) => { e.preventDefault(); document.getElementById('chaves')?.scrollIntoView({ behavior: 'smooth' }); } }, icon('key-round'), 'Obter chave de API'), h('a', { class: 'btn soft', href: '/api/v1/openapi.json', target: '_blank', rel: 'noopener' }, 'OpenAPI (JSON)'), h('a', { class: 'btn line', href: '#qr-create', onclick: (e) => { e.preventDefault(); document.getElementById('qr-create')?.scrollIntoView({ behavior: 'smooth' }); } }, icon('code'), 'Ver documentação'))),
 
+    h('h2', { class: 'sr-only' }, 'Vantagens'),
     h('div', { class: 'feat-grid', style: 'margin:28px 0' }, why.map(([ic, t, d]) => h('div', { class: 'feat' }, h('span', { class: 'fi' }, icon(ic)), h('h3', {}, t), h('p', { class: 'mut' }, d)))),
-    h('p', { class: 'msg warn' }, 'Estado: a API corre neste servidor (endereço ', h('code', {}, BASE), '). Para a usar a partir de outros computadores, o servidor tem de estar alojado com HTTPS; os limites e preços do plano Pro ainda estão em definição.'),
+    h('p', { class: 'msg ok' }, 'Endereço da API: ', h('code', {}, BASE), '. Os limites de cada plano estão em ', h('a', { href: '#/precos' }, 'Preços'), '.'),
 
     h('div', { class: 'doc-layout' },
       h('nav', { class: 'side', 'aria-label': 'Documentação' }, [['auth', 'Autenticação'], ['qr-create', 'Criar código QR'], ['qr-params', 'Parâmetros do QR'], ['videos', 'Descarregar vídeos'], ['usage', 'Utilização e limites'], ['errors', 'Erros'], ['chaves', 'As minhas chaves']].map(([id, t]) => h('a', { href: `#${id}`, onclick: (e) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }); } }, t))),
@@ -119,6 +121,7 @@ export function ApiPage(ctx) {
         Keys(ctx)),
     ),
 
+    NewsletterBanner(ctx),
     // Marketing 3.0: values first, honest claims, one clear action
     h('section', { class: 'band' }, h('div', { class: 'band-in' }, h('h2', {}, 'Constrói com ferramentas que respeitam as pessoas'),
       h('p', {}, 'Privacidade, transparência e limites honestos: sem rastreio, sem letras pequenas, sem ficares preso. Começa grátis e cresce ao teu ritmo.'),

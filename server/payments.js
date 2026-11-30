@@ -39,6 +39,10 @@ export function createPayments(pool, proofDir) {
     async create(userId, { kind, itemId }) {
       const item = itemFor(kind, itemId);
       if (!item) throw new PaymentError('Escolhe um plano ou pacote de armazenamento válido.');
+      if (kind === 'storage_addon') {
+        const cur = await one("SELECT (plan<>'free' AND renews_at IS NOT NULL AND renews_at <= NOW(3)) ended FROM subscriptions WHERE user_id=? ORDER BY id DESC LIMIT 1", [userId]);
+        if (cur?.ended) throw new PaymentError('O teu plano terminou. Renova-o antes de comprar mais armazenamento.', 409);
+      }
       if ((await one("SELECT COUNT(*) n FROM payment_requests WHERE user_id=? AND status='pending'", [userId])).n >= MAX_PENDING)
         throw new PaymentError(`Já tens ${MAX_PENDING} pedidos por aprovar. Espera que sejam revistos, ou cancela um.`);
       const id = crypto.randomUUID().replace(/-/g, '').slice(0, 12); const ref = reference();
@@ -50,12 +54,12 @@ export function createPayments(pool, proofDir) {
       const ext = PROOF_EXT[mime];
       if (!Buffer.isBuffer(buf) || !buf.length || !ext) throw new PaymentError('Envia uma imagem (JPG, PNG ou WebP) ou um PDF do comprovativo.');
       if (buf.length > MAX_PROOF) throw new PaymentError('O ficheiro tem mais de 8 MB.');
-      const row = await one("SELECT id FROM payment_requests WHERE id=? AND user_id=? AND status='pending'", [id, userId]);
+      const row = await one("SELECT id, proof_url FROM payment_requests WHERE id=? AND user_id=? AND status='pending'", [id, userId]);
       if (!row) throw new PaymentError('Pedido não encontrado ou já foi revisto.', 404);
       const file = `${id}.${ext}`;
       fs.writeFileSync(path.join(proofDir, file), buf);
       await pool.query('UPDATE payment_requests SET proof_url=? WHERE id=?', [`/uploads/payment-proofs/${file}`, id]);
-      return { ok: true };
+      return { ok: true, replaced: !!row.proof_url };
     },
 
     async mine(userId) {
@@ -64,9 +68,12 @@ export function createPayments(pool, proofDir) {
     },
 
     async cancel(userId, id) {
-      const [r] = await pool.query("DELETE FROM payment_requests WHERE id=? AND user_id=? AND status='pending'", [id, userId]);
+      const [r] = await pool.query("UPDATE payment_requests SET status='cancelled', reviewed_at=NOW(3) WHERE id=? AND user_id=? AND status='pending'", [id, userId]); // kept on record
       if (!r.affectedRows) throw new PaymentError('Pedido não encontrado ou já foi revisto.', 404);
+      return this.describe(id);
     },
+    // What the emails about a request need.
+    async describe(id) { const r = await one('SELECT kind, item_id, amount_kz, reference FROM payment_requests WHERE id=?', [id]); return r && { label: itemFor(r.kind, r.item_id)?.label || r.item_id, amountKz: r.amount_kz, reference: r.reference }; },
 
     // ---- reviewed by an admin ----
     async pending() {
@@ -75,20 +82,29 @@ export function createPayments(pool, proofDir) {
     },
 
     async approve(id) {
-      const row = await one('SELECT id, user_id, kind, item_id, amount_kz, reference, proof_url, status, note, created_at, reviewed_at FROM payment_requests WHERE id=?', [id]);
-      if (!row || row.status !== 'pending') throw new PaymentError('Pedido não encontrado ou já foi revisto.', 404);
-      const current = await one('SELECT storage_addon_mb FROM subscriptions WHERE user_id=? ORDER BY id DESC LIMIT 1', [row.user_id]);
-      const addonMb = current?.storage_addon_mb || 0;
-      if (row.kind === 'plan') {
-        await pool.query("INSERT INTO subscriptions (user_id, plan, status, renews_at, storage_addon_mb) VALUES (?,?,'active', DATE_ADD(NOW(3), INTERVAL 30 DAY), ?)", [row.user_id, row.item_id, addonMb]);
-      } else {
-        const addon = STORAGE_ADDONS.find((a) => a.id === row.item_id);
-        await pool.query('UPDATE subscriptions SET storage_addon_mb=? WHERE user_id=? ORDER BY id DESC LIMIT 1', [addonMb + (addon?.mb || 0), row.user_id]);
-      }
-      await pool.query("UPDATE payment_requests SET status='approved', reviewed_at=NOW(3) WHERE id=?", [id]);
+      const c = await pool.getConnection(); let row, cur;
+      try {
+        await c.beginTransaction(); // locked, so approving twice at the same time can't give the plan twice
+        [[row]] = await c.query('SELECT id, user_id, kind, item_id, amount_kz, reference, status FROM payment_requests WHERE id=? FOR UPDATE', [id]);
+        if (!row || row.status !== 'pending') throw new PaymentError('Pedido não encontrado ou já foi revisto.', 404);
+        await c.query('SELECT id FROM users WHERE id=? FOR UPDATE', [row.user_id]); // one approval at a time per account
+        [[cur]] = await c.query('SELECT id, plan, storage_addon_mb, (plan<>\'free\' AND renews_at IS NOT NULL AND renews_at <= NOW(3)) ended FROM subscriptions WHERE user_id=? ORDER BY id DESC LIMIT 1', [row.user_id]);
+        if (row.kind === 'plan') {
+          // Renewing the same plan adds 30 days to what is left; another plan starts now. Extra storage ends with an ended plan.
+          const same = cur && !cur.ended && cur.plan === row.item_id;
+          await c.query(`INSERT INTO subscriptions (user_id, plan, status, renews_at, storage_addon_mb) SELECT ?, ?, 'active', DATE_ADD(GREATEST(NOW(3), COALESCE((SELECT x.renews_at FROM (SELECT renews_at FROM subscriptions WHERE id=?) x), NOW(3))), INTERVAL 30 DAY), ?`, [row.user_id, row.item_id, same ? cur.id : 0, cur && !cur.ended ? cur.storage_addon_mb || 0 : 0]);
+        } else {
+          if (cur?.ended) throw new PaymentError('O plano desta conta terminou. Aprova primeiro a renovação do plano.', 409);
+          const addon = STORAGE_ADDONS.find((x) => x.id === row.item_id);
+          await c.query('UPDATE subscriptions SET storage_addon_mb=storage_addon_mb+? WHERE id=?', [addon?.mb || 0, cur.id]);
+        }
+        await c.query("UPDATE payment_requests SET status='approved', reviewed_at=NOW(3) WHERE id=?", [id]);
+        await c.commit();
+      } catch (e) { await c.rollback().catch(() => {}); throw e; } finally { c.release(); }
       await cache.del(`sub:${row.user_id}`); // the new plan applies right away
       const item = itemFor(row.kind, row.item_id);
-      return { userId: row.user_id, userEmail: await one('SELECT email FROM users WHERE id=?', [row.user_id]).then((u) => u?.email), label: item?.label || row.item_id };
+      return { userId: row.user_id, ...(await one('SELECT email userEmail, name FROM users WHERE id=?', [row.user_id])), label: item?.label || row.item_id, amountKz: row.amount_kz, reference: row.reference,
+        ...(row.kind === 'plan' ? { previous: cur && !cur.ended && cur.plan !== 'free' && cur.plan !== row.item_id ? PLANS[cur.plan]?.label : '', endsAt: new Date((await one('SELECT renews_at FROM subscriptions WHERE user_id=? ORDER BY id DESC LIMIT 1', [row.user_id])).renews_at).getTime() } : {}) };
     },
 
     async reject(id, note) {
@@ -96,7 +112,7 @@ export function createPayments(pool, proofDir) {
       if (!row || row.status !== 'pending') throw new PaymentError('Pedido não encontrado ou já foi revisto.', 404);
       await pool.query("UPDATE payment_requests SET status='rejected', note=?, reviewed_at=NOW(3) WHERE id=?", [String(note || '').slice(0, 255), id]);
       const item = itemFor(row.kind, row.item_id);
-      return { userId: row.user_id, userEmail: await one('SELECT email FROM users WHERE id=?', [row.user_id]).then((u) => u?.email), label: item?.label || row.item_id, note };
+      return { userId: row.user_id, ...(await one('SELECT email userEmail, name FROM users WHERE id=?', [row.user_id])), label: item?.label || row.item_id, amountKz: row.amount_kz, reference: row.reference, note };
     },
   };
 }
