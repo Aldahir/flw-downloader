@@ -6,7 +6,6 @@ import { Avatar, bumpAvatar } from './avatar.js';
 import { cropImage } from './image-cropper.js';
 
 const MAX_RAW = 6 * 1024 * 1024;
-const GENDERS = [['', 'Prefiro não dizer'], ['feminino', 'Feminino'], ['masculino', 'Masculino'], ['outro', 'Outro']];
 
 export function ProfileTab() {
   const root = h('div', { class: 'panel' });
@@ -24,10 +23,7 @@ export function ProfileTab() {
       catch (e) { note.textContent = e.message; note.className = 'msg bad'; }
     };
 
-    const gender = h('select', { class: 'input' }, GENDERS.map(([val, l]) => h('option', { value: val, selected: (u.gender || '') === val }, l)));
-    const birthYear = h('input', { class: 'input', type: 'number', placeholder: 'ex.: 1990', min: 1900, max: new Date().getFullYear(), value: u.birthYear || '' });
-    const location = h('input', { class: 'input', placeholder: 'Cidade, país', maxlength: 120, value: u.location || '', autocomplete: 'address-level2' });
-    const phone = h('input', { class: 'input', type: 'tel', placeholder: '+351 912 345 678', maxlength: 30, value: u.phone || '', autocomplete: 'tel' });
+    const phone = h('input', { class: 'input', type: 'tel', placeholder: '+244 9XX XXX XXX', maxlength: 30, value: u.phone || '', autocomplete: 'tel' });
 
     fill(root, h('h2', {}, 'Perfil'),
       h('div', { class: 'card' }, h('div', { class: 'profile-top' }, Avatar(u, 96, 'avatar big'),
@@ -39,16 +35,22 @@ export function ProfileTab() {
         e.preventDefault(); msg.hidden = true;
         try {
           store.user = (await api('/api/me', { method: 'PATCH', body: { name: name.value } })).user;
-          store.user = (await api('/api/me/profile', { method: 'PATCH', body: { gender: gender.value, birthYear: birthYear.value, location: location.value, phone: phone.value } })).user;
+          store.user = (await api('/api/me/profile', { method: 'PATCH', body: { phone: phone.value } })).user;
           emit('user'); msg.className = 'msg ok'; msg.textContent = 'Dados atualizados.'; msg.hidden = false;
         } catch (er) { msg.className = 'msg bad'; msg.textContent = er.message; msg.hidden = false; }
       } },
         h('h3', {}, 'Dados da conta'), h('label', { class: 'field' }, h('span', {}, 'Nome'), name), h('label', { class: 'field' }, h('span', {}, 'Email'), h('input', { class: 'input', value: u.email, disabled: true })),
         h('p', { class: 'mut small' }, `Conta criada em ${new Date(u.createdAt).toLocaleDateString('pt-PT', { day: 'numeric', month: 'long', year: 'numeric' })}.`),
-        h('h3', {}, 'Dados pessoais'), h('p', { class: 'mut small' }, 'Opcional. Ajuda-nos a perceber quem usa a app (só aparece de forma agregada nas estatísticas internas, nunca é partilhado).'),
-        h('div', { class: 'row' }, h('label', { class: 'field', style: 'flex:1 1 160px' }, h('span', {}, 'Género'), gender), h('label', { class: 'field', style: 'flex:1 1 120px' }, h('span', {}, 'Ano de nascimento'), birthYear)),
-        h('div', { class: 'row' }, h('label', { class: 'field', style: 'flex:1 1 200px' }, h('span', {}, 'Localização'), location), h('label', { class: 'field', style: 'flex:1 1 160px' }, h('span', {}, 'Telefone'), phone)),
-        msg, h('button', { class: 'btn sm', type: 'submit', style: 'justify-self:start' }, 'Guardar')));
+        h('label', { class: 'field' }, h('span', {}, 'Telefone (opcional)'), phone),
+        h('p', { class: 'mut small' }, 'Só para te contactarmos sobre um pagamento, se for preciso. Não pedimos mais dados pessoais.'),
+        msg, h('button', { class: 'btn sm', type: 'submit', style: 'justify-self:start' }, 'Guardar')),
+      h('div', { class: 'card sheet', style: 'gap:12px' },
+        h('h3', {}, 'Os teus dados'),
+        h('p', { class: 'mut small' }, 'Podes descarregar tudo o que guardamos sobre a tua conta (perfil, definições, histórico, pedidos de pagamento, sessões), num ficheiro JSON. Para apagar a conta e os dados, vai a Segurança.'),
+        h('div', { class: 'row' }, h('a', { class: 'btn soft sm', href: '/api/me/export', download: '' }, icon('download'), 'Descarregar os meus dados'), h('a', { class: 'btn line sm', href: '#/conta/seguranca' }, 'Apagar a conta')),
+        u.legacyProfile ? h('div', { class: 'msg warn', style: 'display:grid;gap:8px' },
+          h('span', {}, 'A tua conta ainda tem género, ano de nascimento ou localização, que deixámos de pedir porque não são precisos para o serviço.'),
+          h('button', { class: 'btn sm', style: 'justify-self:start', onclick: async () => { try { store.user = (await api('/api/me/profile/legacy', { method: 'DELETE' })).user; emit('user'); toast('Esses dados foram apagados.'); draw(); } catch (e) { toast(e.message, 'bad'); } } }, icon('trash-2'), 'Apagar esses dados')) : null));
   }
   draw(); return root;
 }

@@ -1,4 +1,5 @@
 import { h, fill, icon } from '../lib/dom.js';
+import { Skeleton } from '../lib/skeleton.js';
 import { api } from '../lib/api.js';
 import { toast } from '../lib/toast.js';
 import { buildSvg } from '../lib/qr-render.js';
@@ -17,7 +18,7 @@ async function QrImage(code) { const o = await draw(code); return { ...o, img: h
 export function QrTab(ctx) {
   const root = h('div', { class: 'panel' }); let open = null;
   async function list() {
-    open = null; fill(root, h('p', { class: 'mut' }, 'A carregar…'));
+    open = null; fill(root, Skeleton({ lines: 2, cards: 3 }));
     let codes; try { codes = (await api('/api/me/qr')).codes; } catch (e) { return fill(root, h('p', { class: 'msg bad' }, e.message)); }
     const imgs = await Promise.all(codes.map((c) => QrImage(c).catch(() => null)));
     const title = h('input', { class: 'input', placeholder: 'Nome (ex.: Cartaz da loja)', maxlength: 80, 'aria-label': 'Nome do código', style: 'flex:1 1 200px' });
@@ -32,7 +33,7 @@ export function QrTab(ctx) {
   }
 
   async function details(id) {
-    fill(root, h('p', { class: 'mut' }, 'A carregar relatório…'));
+    fill(root, Skeleton({ lines: 2, box: true }));
     let s; try { s = await api(`/api/me/qr/${id}/stats?days=30`); } catch (e) { return fill(root, h('p', { class: 'msg bad' }, e.message)); }
     const c = s.qr; const q = await QrImage(c).catch(() => null);
     const target = h('input', { class: 'input', value: c.target, 'aria-label': 'Destino' }); const msg = h('p', { class: 'msg', hidden: true });

@@ -1,0 +1,58 @@
+import { h } from '../lib/dom.js';
+import { S, P, UL, Toc, LegalHead, UPDATED, Company, contactLine } from './legal-common.js';
+import { reopenCookieNotice } from '../components/cookie-notice.js';
+
+// Privacy Policy. DRAFT written from what the app actually stores and for how long (server/retention.js,
+// plans.js): have it reviewed by a lawyer before publishing.
+export function PrivacyPage() {
+  const toc = [['p-resp', 'Responsável'], ['p-dados', 'Que dados tratamos'], ['p-fins', 'Para quê e com que fundamento'], ['p-prazos', 'Durante quanto tempo'], ['p-partilha', 'Com quem partilhamos'],
+    ['p-cookies', 'Cookies e armazenamento'], ['p-direitos', 'Os teus direitos'], ['p-seg', 'Segurança'], ['p-menores', 'Menores'], ['p-alt', 'Alterações']];
+  const row = (d, why, keep) => h('tr', {}, h('th', { scope: 'row' }, d), h('td', {}, why), h('td', {}, keep));
+  return h('div', { class: 'wrap terms', style: 'padding-bottom:56px' },
+    LegalHead('Política de privacidade', UPDATED, 'Explica que dados pessoais o FLW Downloader trata, porquê, durante quanto tempo e como exerces os teus direitos.'),
+    Toc(toc),
+    S('p-resp', '1. Responsável pelo tratamento',
+      P('O responsável pelos dados é a entidade que explora o FLW Downloader, identificada abaixo. Para qualquer questão sobre os teus dados, contacta ', contactLine(), '.')),
+    Company('p-quem'),
+    S('p-dados', '2. Que dados tratamos',
+      P('Recolhemos só o necessário para o serviço funcionar (minimização de dados):'),
+      h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl legal-tbl' },
+        h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Dados'), h('th', { scope: 'col' }, 'Para quê'), h('th', { scope: 'col' }, 'Quanto tempo'))),
+        h('tbody', {},
+          row('Nome, email, palavra-passe (guardada só como hash scrypt)', 'Criar e proteger a tua conta', 'Até apagares a conta'),
+          row('Telefone (opcional)', 'Contactar-te sobre um pagamento', 'Até o apagares ou apagares a conta'),
+          row('Foto de perfil (opcional)', 'Mostrar na tua conta', 'Até a removeres'),
+          row('Sessões e inícios de sessão: data, aparelho, sistema, navegador, país e cidade aproximados', 'Segurança da conta (vês tudo em Segurança)', 'Sessões: 30 dias. Histórico de inícios de sessão: 12 meses'),
+          row('Links que descarregas, títulos e ficheiros', 'Prestar o serviço e mostrar o teu histórico', 'Ficheiros: 60 min (gratuito) ou 30 a 60 dias (Pro). Registo: até o apagares'),
+          row('Transcrições e legendas que crias', 'Funções Pro de legendas', 'Junto com os ficheiros do trabalho'),
+          row('Pedidos de pagamento e comprovativos', 'Ativar o plano e cumprir obrigações fiscais', 'Pelo prazo legal de conservação de documentos contabilísticos'),
+          row('Contadores do plano gratuito (por conta ou impressão cifrada do IP)', 'Aplicar o limite de 5 downloads por dia', '30 dias'),
+          row('Leituras dos teus QR dinâmicos: aparelho, país/cidade aproximados, impressão cifrada do IP', 'Mostrar-te estatísticas', '24 meses'),
+          row('Email na newsletter', 'Enviar novidades, se subscreveres', 'Até cancelares'),
+          row('Registo de emails enviados', 'Saber o que foi enviado e quando', '12 meses')))),
+      P('Nunca guardamos o teu endereço IP: só uma impressão cifrada (HMAC) que não permite recuperar o IP. Não usamos ferramentas de análise de visitas, publicidade nem perfis.')),
+    S('p-fins', '3. Para quê e com que fundamento',
+      UL('Execução do contrato: criar a conta, prestar os downloads, as legendas e os planos que pedes.', 'Obrigação legal: guardar os registos de pagamento exigidos por lei.',
+        'Interesse legítimo: proteger as contas (histórico de inícios de sessão, limite de tentativas) e evitar abusos do plano gratuito.', 'Consentimento: newsletter e dados opcionais (telefone, foto). Podes retirá-lo a qualquer momento.')),
+    S('p-prazos', '4. Durante quanto tempo', P('Os prazos estão na tabela acima. Uma tarefa automática apaga todos os dias o que passou do prazo. Ao apagares a conta, os dados da conta são eliminados de imediato, com exceção dos registos de pagamento que a lei obriga a conservar.')),
+    S('p-partilha', '5. Com quem partilhamos',
+      UL('Não vendemos nem partilhamos os teus dados com terceiros para fins comerciais.',
+        'Quando descarregas um vídeo, o nosso servidor pede-o à plataforma de origem (YouTube, Instagram, Pinterest…), que vê esse pedido como qualquer visita.',
+        'As miniaturas dos vídeos são carregadas diretamente da plataforma de origem, sem enviar o endereço da página onde estás.',
+        'Se for configurado um serviço de envio de email, ele recebe o teu endereço para entregar a mensagem.',
+        'Autoridades, só quando a lei o exigir.')),
+    S('p-cookies', '6. Cookies e armazenamento no navegador',
+      UL('Um cookie essencial de sessão (HttpOnly), só quando entras na conta, durante 30 dias.', 'No armazenamento local do navegador: o tema escolhido e que já viste o aviso de cookies.',
+        'Não há cookies de publicidade, análise ou redes sociais, por isso não precisamos do teu consentimento para cookies.'),
+      h('p', {}, h('button', { class: 'linkish', onclick: reopenCookieNotice }, 'Ver de novo o aviso de cookies'))),
+    S('p-direitos', '7. Os teus direitos',
+      P('Nos termos da Lei n.º 22/11, de 17 de junho (Lei da Proteção de Dados Pessoais de Angola), tens direito a:'),
+      UL(h('span', {}, h('b', {}, 'Acesso e portabilidade: '), 'em O meu perfil › Perfil › “Descarregar os meus dados” recebes tudo num ficheiro.'),
+        h('span', {}, h('b', {}, 'Retificação: '), 'alteras o nome e o telefone em O meu perfil.'),
+        h('span', {}, h('b', {}, 'Apagamento (direito ao esquecimento): '), 'em O meu perfil › Segurança › “Apagar conta”. Também apagamos o teu email da newsletter e do registo de emails.'),
+        h('span', {}, h('b', {}, 'Oposição e retirada do consentimento: '), 'cancela a newsletter ou remove os dados opcionais a qualquer momento.')),
+      P('Se achares que os teus dados não foram tratados corretamente, podes apresentar queixa à Agência de Proteção de Dados (APD) de Angola.')),
+    S('p-seg', '8. Segurança', P('Ligações cifradas quando o serviço está publicado com HTTPS, palavras-passe com hash scrypt, sessões em cookie HttpOnly, limite de tentativas de início de sessão, cabeçalhos de segurança no navegador e acesso à base de dados só por um utilizador com permissões mínimas.')),
+    S('p-menores', '9. Menores', P('O serviço não se destina a menores de 16 anos sem autorização de quem tem a responsabilidade parental.')),
+    S('p-alt', '10. Alterações', P('Se esta política mudar de forma relevante, avisamos na app antes de a alteração entrar em vigor.')));
+}

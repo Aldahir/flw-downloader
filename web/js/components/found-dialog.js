@@ -71,7 +71,7 @@ export function openFound({ url, info, onPlaylist = null, heading = null, onStar
   const head = isList
     ? h('div', { class: 'found' }, h('div', { class: 'pic' }, icon('film')), h('div', {}, h('h3', {}, info.playlist.title || 'Playlist'), h('div', { class: 'mut small' }, `${info.playlist.count} vídeos${info.playlist.capped ? ' (máximo de 100 por trabalho)' : ''}`),
       h('label', { class: 'row small', style: 'margin-top:8px' }, 'Primeiros', limit, 'vídeos')))
-    : h('div', { class: 'found' }, info.thumbnail ? Object.assign(new Image(), { src: info.thumbnail, alt: '', className: 'pic', referrerPolicy: 'no-referrer' }) : h('div', { class: 'pic' }, icon('film')),
+    : h('div', { class: 'found' }, info.thumbnail ? Object.assign(new Image(), { src: info.thumbnail, alt: `Miniatura de ${info.title || 'vídeo'}`, className: 'pic', referrerPolicy: 'no-referrer', loading: 'lazy', decoding: 'async', width: 160, height: 90 }) : h('div', { class: 'pic' }, icon('film')),
       h('div', {}, h('h3', {}, info.title), h('div', { class: 'mut small' }, [info.uploader, info.duration && fmtDur(info.duration)].filter(Boolean).join(' · '))));
 
   dlg.append(h('div', { class: 'sheet' },

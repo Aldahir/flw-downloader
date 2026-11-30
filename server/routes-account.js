@@ -19,7 +19,7 @@ const wrap = (fn) => async (req, res) => {
 const signedIn = (req, res, next) => (req.user ? next() : res.status(401).json({ error: 'Entra na tua conta primeiro.' }));
 const publicBase = (req) => (process.env.PUBLIC_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
 
-export function accountRoutes(app, { auth, keys, qrs, jobsDb, avatars, claimUnowned, disownJobs, removeOwned, mailer }) {
+export function accountRoutes(app, { pool, auth, keys, qrs, jobsDb, payments, avatars, claimUnowned, disownJobs, removeOwned, allJobs, mailer }) {
   const shortUrl = (req, q) => ({ ...q, shortUrl: `${publicBase(req)}/q/${q.code}` });
 
   app.get('/api/auth/me', wrap(async (req, res) => res.json({ user: req.user, platforms: PLATFORMS.map(({ id, label }) => ({ id, label })), settings: req.user ? await auth.settings(req.user.id) : null })));
@@ -38,7 +38,11 @@ export function accountRoutes(app, { auth, keys, qrs, jobsDb, avatars, claimUnow
     avatars.remove(req.user.id);
     if (req.body?.deleteFiles === true) removeOwned(req.user.id); else disownJobs(req.user.id);
     clearCookie(res); res.json({ ok: true });
-    mailer.send(email, 'account_deleted', {}).catch(() => {});
+    // Right to erasure: after the goodbye email, forget the address everywhere else too (newsletter, email log).
+    mailer.send(email, 'account_deleted', {}).catch(() => {}).finally(() => {
+      pool.query('DELETE FROM newsletter_subscribers WHERE email=?', [email]).catch(() => {});
+      pool.query('DELETE FROM mail_log WHERE to_email=?', [email]).catch(() => {});
+    });
   }));
 
   // ---- API keys ----
@@ -49,6 +53,27 @@ export function accountRoutes(app, { auth, keys, qrs, jobsDb, avatars, claimUnow
   // ---- profile ----
   app.patch('/api/me', signedIn, wrap(async (req, res) => res.json({ user: await auth.updateName(req.user.id, req.body?.name) })));
   app.patch('/api/me/profile', signedIn, wrap(async (req, res) => res.json({ user: await auth.updateProfile(req.user.id, req.body || {}) })));
+  app.delete('/api/me/profile/legacy', signedIn, wrap(async (req, res) => res.json({ user: await auth.clearLegacyProfile(req.user.id) })));
+
+  // Right of access / portability: everything we keep about the account, as a JSON file.
+  app.get('/api/me/export', signedIn, wrap(async (req, res) => {
+    const id = req.user.id; const q = async (sql) => (await pool.query(sql, [id]))[0];
+    const [profile, settings, subscriptions, sessions, logins, apiKeys, qrCodes, paymentRequests, history, newsletter] = await Promise.all([
+      q('SELECT id, name, email, avatar_url, phone, gender, birth_year, location, created_at, updated_at FROM users WHERE id=?'),
+      auth.settings(id),
+      q('SELECT plan, status, started_at, renews_at, canceled_at, storage_addon_mb FROM subscriptions WHERE user_id=? ORDER BY id'),
+      q('SELECT created_at, last_seen, expires_at, device, os, browser, country, city FROM sessions WHERE user_id=?'),
+      q('SELECT ok, at, device, os, browser, country, city FROM login_events WHERE user_id=? ORDER BY id DESC'),
+      q('SELECT id, name, prefix, created_at, last_used FROM api_keys WHERE user_id=?'),
+      q('SELECT q.id, q.code, q.title, q.type, q.target, q.active, q.created_at, COUNT(s.id) scans FROM qr_codes q LEFT JOIN qr_scans s ON s.qr_id=q.id WHERE q.user_id=? GROUP BY q.id'),
+      q('SELECT id, kind, item_id, amount_kz, reference, status, note, created_at, reviewed_at FROM payment_requests WHERE user_id=? ORDER BY created_at'),
+      q('SELECT id, kind, title, url, platform, status, size_bytes, created_at, finished_at FROM jobs WHERE user_id=? ORDER BY created_at'),
+      pool.query('SELECT email, created_at, unsubscribed_at FROM newsletter_subscribers WHERE email=?', [req.user.email]).then(([r]) => r),
+    ]);
+    res.set('Content-Disposition', `attachment; filename="flw-dados-${new Date().toISOString().slice(0, 10)}.json"`);
+    res.json({ exportedAt: new Date().toISOString(), note: 'Dados guardados pelo FLW Downloader sobre esta conta. As palavras-passe e chaves de API são guardadas só como hash e não são exportadas.',
+      profile: profile[0], settings, subscriptions, sessions, logins, apiKeys, qrCodes, paymentRequests, history, newsletter });
+  }));
   app.post('/api/me/avatar', signedIn, express.raw({ type: 'image/*', limit: MAX_UPLOAD }), wrap(async (req, res) => {
     if (!Buffer.isBuffer(req.body) || !req.body.length) throw new AvatarError('Escolhe uma imagem (JPG, PNG, WebP ou GIF).');
     const { url, bytes } = await avatars.save(req.user.id, req.body);
@@ -58,7 +83,7 @@ export function accountRoutes(app, { auth, keys, qrs, jobsDb, avatars, claimUnow
   app.get('/api/me/settings', signedIn, wrap(async (req, res) => res.json(await auth.settings(req.user.id))));
   app.put('/api/me/settings', signedIn, wrap(async (req, res) => res.json(await auth.saveSettings(req.user.id, req.body || {}))));
   app.get('/api/me/subscription', signedIn, wrap(async (req, res) => {
-    const sub = await auth.subscription(req.user.id); const limits = await auth.planLimits(req.user.id); const k = await keys.list(req.user.id);
+    const [sub, limits, k] = await Promise.all([auth.subscription(req.user.id), auth.planLimits(req.user.id), keys.list(req.user.id)]);
     const usedMB = Math.round(usedBytes(req.user.id) / (1024 * 1024));
     res.json({
       ...sub, limits: { label: limits.label, benefits: limits.benefits, maxParallel: limits.maxParallel, priority: limits.priority, qrPerDay: limits.api.qrPerDay, videosPerDay: limits.api.videosPerDay, storageMB: limits.storageMB },
@@ -68,7 +93,7 @@ export function accountRoutes(app, { auth, keys, qrs, jobsDb, avatars, claimUnow
   }));
 
   // ---- security ----
-  app.get('/api/me/sessions', signedIn, wrap(async (req, res) => res.json({ sessions: await auth.sessions(req.user.id, req.token), events: await auth.loginEvents(req.user.id) })));
+  app.get('/api/me/sessions', signedIn, wrap(async (req, res) => { const [sessions, events] = await Promise.all([auth.sessions(req.user.id, req.token), auth.loginEvents(req.user.id)]); res.json({ sessions, events }); }));
   app.delete('/api/me/sessions/:id', signedIn, wrap(async (req, res) => { await auth.revokeSession(req.user.id, req.params.id); res.json({ ok: true }); }));
   app.post('/api/me/sessions/revoke-others', signedIn, wrap(async (req, res) => { await auth.revokeOthers(req.user.id, req.token); res.json({ ok: true }); }));
 

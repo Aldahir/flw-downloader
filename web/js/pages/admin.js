@@ -1,4 +1,5 @@
 import { h, fill, icon } from '../lib/dom.js';
+import { Skeleton } from '../lib/skeleton.js';
 import { api } from '../lib/api.js';
 import { store } from '../lib/store.js';
 import { toast } from '../lib/toast.js';
@@ -10,7 +11,7 @@ export function AdminPage() {
   if (!store.user?.isAdmin) { fill(root, h('div', { class: 'page-head' }, h('h1', {}, 'Admin')), h('p', { class: 'msg bad' }, 'Esta página é só para administradores.')); return root; }
 
   async function draw() {
-    fill(root, h('div', { class: 'page-head' }, h('h1', {}, 'Pagamentos por aprovar')), h('p', { class: 'mut' }, 'A carregar…'));
+    fill(root, h('div', { class: 'page-head' }, h('h1', {}, 'Pagamentos por aprovar')), Skeleton({ lines: 3 }));
     let requests; try { requests = (await api('/api/admin/payments')).requests; } catch (e) { return fill(root, h('p', { class: 'msg bad' }, e.message)); }
     const rows = requests.length ? requests.map((r) => {
       const note = h('input', { class: 'input', placeholder: 'Motivo (se rejeitares)', style: 'flex:1 1 200px' });

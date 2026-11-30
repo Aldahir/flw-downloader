@@ -33,7 +33,8 @@ const TEMPLATES = {
 
 export function createMailer(pool) {
   let transport = null;
-  if (process.env.SMTP_URL) transport = nodemailer.createTransport(process.env.SMTP_URL);
+  // Time limits so a slow mail server never holds up a request.
+  if (process.env.SMTP_URL) transport = nodemailer.createTransport(process.env.SMTP_URL, { connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 20_000 });
 
   return {
     async send(to, template, data = {}) {

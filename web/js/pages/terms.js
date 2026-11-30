@@ -1,17 +1,11 @@
 import { h, icon } from '../lib/dom.js';
+import { S, P, UL, Company } from './legal-common.js';
 
 // Terms and conditions. DRAFT written from how the app actually works: have it reviewed by a lawyer
-// before publishing. Fill LEGAL with the company's real details; the "Quem somos" section only appears
-// once they are filled in (nothing is invented here).
-const LEGAL = { company: '', nif: '', address: '', email: '' };
+// before publishing. The company's details come from .env (COMPANY_*) and only appear once filled in.
 const UPDATED = '27 de novembro de 2026';
 
-const S = (id, title, ...body) => h('section', { class: 'terms-sec', 'aria-labelledby': id }, h('h2', { id }, title), body);
-const P = (...t) => h('p', {}, t);
-const UL = (...items) => h('ul', {}, items.map((t) => h('li', {}, t)));
-
 export function TermsPage() {
-  const hasLegal = Object.values(LEGAL).some(Boolean);
   const toc = [['t-servico', 'O serviço'], ['t-conta', 'Conta'], ['t-limites', 'Plano gratuito: limites'], ['t-pro', 'Funções Pro'], ['t-legendas', 'Transcrição e legendas'],
     ['t-pagamentos', 'Pagamentos'], ['t-cancelamento', 'Cancelamento e reembolso'], ['t-conteudo', 'Conteúdo e direitos de autor'], ['t-dados', 'Dados pessoais'], ['t-alteracoes', 'Alterações']];
   return h('div', { class: 'wrap terms', style: 'padding-bottom:56px' },
@@ -47,10 +41,11 @@ export function TermsPage() {
         'Para gravar legendas no vídeo tens de aprovar explicitamente a versão final. Se voltares a transcrever ou editares depois de aprovar, tens de aprovar de novo.', 'És responsável pelo texto que aprovas e publicas.')),
 
     S('t-pagamentos', '6. Pagamentos',
-      UL('Os preços estão em Kwanzas (Kz) e cada plano dura 30 dias a partir da ativação.', 'No checkout vês o resumo e decides se continuas. Só depois de confirmares e aceitares estes termos recebes uma referência e os dados para transferência bancária ou Multicaixa Express.',
-        'O plano é ativado depois de confirmarmos o comprovativo de pagamento. Indica sempre a referência na transferência.', 'Os planos não renovam sozinhos e não guardamos dados de cartão ou de conta bancária.')),
+      UL('Os preços estão em Kwanzas (Kz) e cada plano dura 30 dias a partir da ativação.', 'No checkout vês o resumo e decides se continuas. Só depois de confirmares e aceitares estes termos recebes um código do pedido e os dados de pagamento: Multicaixa Express ou ATM (pagamento por referência, com Entidade e Referência) ou transferência bancária (IBAN).',
+        'O plano é ativado depois de confirmarmos o comprovativo de pagamento, que envias no checkout. Numa transferência, indica o código do pedido no descritivo.', 'Os planos não renovam sozinhos e não guardamos dados de cartão ou de conta bancária.')),
 
     S('t-cancelamento', '7. Cancelamento e reembolso',
+      P('Os detalhes estão na página ', h('a', { href: '#/reembolsos' }, 'Cancelamento e reembolso'), '.'),
       UL('Podes cancelar um pedido de pagamento a qualquer momento enquanto estiver “por aprovar”, em O meu perfil › Subscrição.', 'Se o pagamento for rejeitado (por exemplo, comprovativo ilegível ou valor errado), dizemos-te porquê e podes fazer um novo pedido.',
         'Depois de ativado, o plano mantém-se até ao fim dos 30 dias. Se pagaste e o plano não foi ativado, ou houve um erro na cobrança, contacta-nos para analisarmos o reembolso.')),
 
@@ -58,13 +53,14 @@ export function TermsPage() {
       P('Só podes descarregar conteúdo que tens o direito de guardar: o teu, conteúdo com licença que o permita, ou para uso pessoal onde a lei o permite. Não uses o serviço para contornar proteções técnicas nem para redistribuir obras de terceiros sem autorização. Os nomes e logótipos das plataformas pertencem aos seus donos.')),
 
     S('t-dados', '9. Dados pessoais',
+      P('Os detalhes estão na ', h('a', { href: '#/privacidade' }, 'Política de privacidade'), '.'),
       P('Recolhemos só o necessário para o serviço funcionar: nome, email, palavra-passe cifrada (scrypt), definições, histórico de trabalhos e pedidos de pagamento. Os IP nunca são guardados: só uma impressão cifrada, para contar visitantes e aplicar os limites do plano gratuito. Não usamos ferramentas de rastreio nem publicidade.'),
       P('Podes apagar a tua conta a qualquer momento em O meu perfil › Segurança; os dados da conta são eliminados. Tratamos os dados de acordo com a legislação angolana aplicável, incluindo a Lei n.º 22/11, de Proteção de Dados Pessoais.')),
 
     S('t-alteracoes', '10. Alterações a estes termos',
       P('Podemos atualizar estes termos e os limites dos planos. Mudanças que te afetem são anunciadas na app antes de entrarem em vigor; um plano já pago mantém as condições até ao fim do período.')),
 
-    hasLegal ? S('t-quem', 'Quem somos', UL(...[LEGAL.company && `Empresa: ${LEGAL.company}`, LEGAL.nif && `NIF: ${LEGAL.nif}`, LEGAL.address && `Morada: ${LEGAL.address}`, LEGAL.email && h('span', {}, 'Contacto: ', h('a', { href: `mailto:${LEGAL.email}` }, LEGAL.email))].filter(Boolean))) : null,
+    Company('t-quem'),
 
     h('p', { style: 'margin-top:32px' }, h('a', { class: 'btn soft sm', href: '#/precos' }, icon('zap'), 'Ver preços e planos')));
 }

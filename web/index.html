@@ -7,13 +7,23 @@
 <meta name="description" content="Descarrega vídeos de várias plataformas no teu computador, com FFmpeg, Whisper e Remotion.">
 <meta name="theme-color" content="#eef0f5">
 <link rel="icon" href="/assets/icons/ui-download.svg" type="image/svg+xml">
-<script>try { var t = localStorage.getItem('flw-theme'); if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t; } catch (e) {}</script>
+<script src="/js/theme-boot.js"></script>
 <link rel="stylesheet" href="/css/tokens.css">
 <link rel="stylesheet" href="/css/base.css">
 <link rel="stylesheet" href="/css/components.css">
+<!-- Fetch the modules every page needs in parallel, instead of one after the other. -->
+<link rel="modulepreload" href="/js/lib/dom.js">
+<link rel="modulepreload" href="/js/lib/api.js">
+<link rel="modulepreload" href="/js/lib/store.js">
+<link rel="modulepreload" href="/js/components/app-header.js">
 </head>
 <body>
 <noscript><p style="padding:24px">Esta página precisa de JavaScript para funcionar.</p></noscript>
+<!-- Loading skeleton: visible until the app draws the first page. -->
+<div id="boot-skel" class="boot-skel" aria-hidden="true">
+  <div class="skel skel-bar"></div>
+  <div class="wrap"><div class="skel skel-title"></div><div class="skel skel-line"></div><div class="skel skel-line short"></div><div class="skel skel-box"></div></div>
+</div>
 <script type="module" src="/js/main.js"></script>
 </body>
 </html>

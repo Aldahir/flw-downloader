@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { PLANS, STORAGE_ADDONS } from './plans.js';
+import { cache } from './cache.js';
 
 export class PaymentError extends Error { constructor(message, status = 400) { super(message); this.status = status; } }
 export const MAX_PROOF = 8 * 1024 * 1024;
@@ -30,7 +31,9 @@ export function createPayments(pool, proofDir) {
       plans: Object.entries(PLANS).filter(([id]) => id !== 'free').map(([id, p]) => ({ id, label: p.label, price: p.price, benefits: p.benefits })),
       addons: STORAGE_ADDONS,
       free: { id: 'free', label: PLANS.free.label, price: 0, benefits: PLANS.free.benefits },
-      instructions: { bankName: process.env.PAYMENT_BANK_NAME || '', iban: process.env.PAYMENT_IBAN || '', multicaixa: process.env.PAYMENT_MULTICAIXA || '' },
+      // Where to pay: Multicaixa "pagamento por referência" (entity + reference), bank transfer (IBAN), and
+      // optionally a Multicaixa Express phone number. All from .env; empty ones are not shown.
+      instructions: { entity: process.env.PAYMENT_ENTITY || '', reference: process.env.PAYMENT_REFERENCE || '', bankName: process.env.PAYMENT_BANK_NAME || '', iban: process.env.PAYMENT_IBAN || '', multicaixa: process.env.PAYMENT_MULTICAIXA || '' },
     }),
 
     async create(userId, { kind, itemId }) {
@@ -56,7 +59,7 @@ export function createPayments(pool, proofDir) {
     },
 
     async mine(userId) {
-      const [rows] = await pool.query('SELECT * FROM payment_requests WHERE user_id=? ORDER BY created_at DESC', [userId]);
+      const [rows] = await pool.query('SELECT id, user_id, kind, item_id, amount_kz, reference, proof_url, status, note, created_at, reviewed_at FROM payment_requests WHERE user_id=? ORDER BY created_at DESC', [userId]);
       return rows.map(pubRow);
     },
 
@@ -67,12 +70,12 @@ export function createPayments(pool, proofDir) {
 
     // ---- reviewed by an admin ----
     async pending() {
-      const [rows] = await pool.query("SELECT p.*, u.name user_name, u.email user_email FROM payment_requests p JOIN users u ON u.id = p.user_id WHERE p.status='pending' ORDER BY p.created_at");
+      const [rows] = await pool.query("SELECT p.id, p.user_id, p.kind, p.item_id, p.amount_kz, p.reference, p.proof_url, p.status, p.note, p.created_at, p.reviewed_at, u.name user_name, u.email user_email FROM payment_requests p JOIN users u ON u.id = p.user_id WHERE p.status='pending' ORDER BY p.created_at LIMIT 200");
       return rows.map((r) => ({ ...pubRow(r), userName: r.user_name, userEmail: r.user_email }));
     },
 
     async approve(id) {
-      const row = await one('SELECT * FROM payment_requests WHERE id=?', [id]);
+      const row = await one('SELECT id, user_id, kind, item_id, amount_kz, reference, proof_url, status, note, created_at, reviewed_at FROM payment_requests WHERE id=?', [id]);
       if (!row || row.status !== 'pending') throw new PaymentError('Pedido não encontrado ou já foi revisto.', 404);
       const current = await one('SELECT storage_addon_mb FROM subscriptions WHERE user_id=? ORDER BY id DESC LIMIT 1', [row.user_id]);
       const addonMb = current?.storage_addon_mb || 0;
@@ -83,12 +86,13 @@ export function createPayments(pool, proofDir) {
         await pool.query('UPDATE subscriptions SET storage_addon_mb=? WHERE user_id=? ORDER BY id DESC LIMIT 1', [addonMb + (addon?.mb || 0), row.user_id]);
       }
       await pool.query("UPDATE payment_requests SET status='approved', reviewed_at=NOW(3) WHERE id=?", [id]);
+      await cache.del(`sub:${row.user_id}`); // the new plan applies right away
       const item = itemFor(row.kind, row.item_id);
       return { userId: row.user_id, userEmail: await one('SELECT email FROM users WHERE id=?', [row.user_id]).then((u) => u?.email), label: item?.label || row.item_id };
     },
 
     async reject(id, note) {
-      const row = await one('SELECT * FROM payment_requests WHERE id=?', [id]);
+      const row = await one('SELECT id, user_id, kind, item_id, amount_kz, reference, proof_url, status, note, created_at, reviewed_at FROM payment_requests WHERE id=?', [id]);
       if (!row || row.status !== 'pending') throw new PaymentError('Pedido não encontrado ou já foi revisto.', 404);
       await pool.query("UPDATE payment_requests SET status='rejected', note=?, reviewed_at=NOW(3) WHERE id=?", [String(note || '').slice(0, 255), id]);
       const item = itemFor(row.kind, row.item_id);

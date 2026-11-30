@@ -13,7 +13,7 @@ const waiting = []; // queued tasks
 let active = 0;
 
 const META = 'job.json';
-const PERSISTED = ['id', 'kind', 'title', 'url', 'status', 'stage', 'progress', 'error', 'errorDetail', 'createdAt', 'platform', 'userId', 'priority', 'ttlMinutes', 'expiresAt'];
+const PERSISTED = ['id', 'kind', 'title', 'url', 'status', 'stage', 'progress', 'error', 'errorDetail', 'createdAt', 'platform', 'userId', 'priority', 'ttlMinutes', 'expiresAt', 'quality'];
 
 // yt-dlp keeps temp files while downloading (.part, .ytdl, .part-FragN, .temp) and deletes them at any moment.
 const isTemp = (f) => /\.(part|ytdl|temp)$|\.part-Frag\d+/.test(f);
@@ -34,7 +34,8 @@ export const pub = (j) => ({
   error: j.error, errorDetail: j.errorDetail, createdAt: j.createdAt, files: (j.status === 'deleted' || j.status === 'expired') ? [] : listFiles(j),
   queuePosition: j.status === 'queued' ? waiting.findIndex((w) => w.job === j) + 1 : 0,
   platform: j.platform || platformOf(j.url), speed: j.speed || '', eta: j.eta || '', sizeText: j.sizeText || '',
-  expiresAt: j.expiresAt || null,
+  expiresAt: j.expiresAt || null, quality: j.quality ?? null,
+  partial: j.status === 'running' ? (j.partial || null) : null, // live transcription (not saved to disk)
 });
 // Bytes currently on disk across an account's finished (not yet expired/deleted) jobs — used to enforce the plan's storage quota.
 export const usedBytes = (userId) => [...jobs.values()].filter((j) => j.kind !== 'model' && j.userId === userId && j.status === 'done')

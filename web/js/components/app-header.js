@@ -58,7 +58,9 @@ export function AppHeader(ctx) {
           h('button', { class: 'icon-btn', 'aria-label': currentTheme() === 'dark' ? 'Tema claro' : 'Tema escuro', onclick: () => { setTheme(currentTheme() === 'dark' ? 'light' : 'dark'); drawRight(); } }, icon(currentTheme() === 'dark' ? 'sun' : 'moon')),
           h('button', { class: 'btn sm', onclick: () => openAuth() }, icon('user'), h('span', { class: 'btn-label' }, 'Entrar'))));
   }
-  const offs = [on('jobs', drawRight), on('user', () => { drawRight(); }), on('route', () => { toolsOpen = false; userOpen = false; drawNav(); drawRight(); })];
+  // Progress ticks arrive many times a second: only redraw when the number of active downloads changes.
+  let lastActive = -1; const onJobs = () => { const n = [...store.jobs.values()].filter(isActive).length; if (n !== lastActive) { lastActive = n; drawRight(); } };
+  const offs = [on('jobs', onJobs), on('user', () => { drawRight(); }), on('route', () => { toolsOpen = false; userOpen = false; drawNav(); drawRight(); })];
   const outside = (e) => { if ((toolsOpen || userOpen) && !e.target.closest('.menu')) { toolsOpen = false; userOpen = false; drawNav(); drawRight(); } };
   const esc = (e) => { if (e.key === 'Escape' && (toolsOpen || userOpen || nav.classList.contains('open'))) { toolsOpen = false; userOpen = false; nav.classList.remove('open'); burger.setAttribute('aria-expanded', 'false'); drawNav(); drawRight(); } };
   document.addEventListener('click', outside); document.addEventListener('keydown', esc);

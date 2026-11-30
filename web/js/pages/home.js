@@ -12,6 +12,7 @@ export function HomePage(ctx) {
     empty: [h('strong', {}, 'Ainda não descarregaste nada'), h('span', {}, 'Cola um link aqui em cima. Os downloads em curso aparecem aqui, com o progresso.')],
     onOpen: openJob, onDelete: async (id) => { if (confirm('Apagar este trabalho e todos os seus ficheiros? Não dá para desfazer.')) await removeJob(id); },
   });
+  ctx.cleanup(() => list.destroy());
   const grid = PlatformGrid();
   const draw = () => { list.set(jobList().slice(0, 5)); grid.update(); };
   ctx.on('jobs', draw); draw();

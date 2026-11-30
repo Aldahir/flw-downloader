@@ -15,7 +15,7 @@ import { parseProgress } from './progress.js';
 import { createV1 } from './api-v1.js';
 import { openapi } from './openapi.js';
 import { createKeys } from './api-keys.js';
-import { createAuth, tokenFromRequest, COOKIE_BROWSERS } from './auth.js';
+import { createAuth, tokenFromRequest, COOKIE_BROWSERS, isAdminEmail } from './auth.js';
 import { createPool, migrate, dbReachable } from './db.js';
 import { createJobsDb } from './jobs-db.js';
 import { createQrDynamic } from './qr-dynamic.js';
@@ -29,6 +29,11 @@ import { QuotaError } from './errors.js';
 import { createDownloadLimits, subjectOf } from './download-limits.js';
 import { hashIp, ipOf } from './client-info.js';
 import * as subs from './subtitles.js';
+import { initCache } from './cache.js';
+import { timing, slowRequests } from './observability.js';
+import { securityHeaders } from './security.js';
+import { startRetentionSweeper } from './retention.js';
+import { companyInfo } from './legal.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -55,9 +60,13 @@ const downloadLimits = createDownloadLimits(pool);
 setJobSink((j) => jobsDb.record(j), (id) => jobsDb.forget(id));
 allJobObjects().forEach((j) => jobsDb.record(j)); // history of jobs that existed before the database
 startExpirySweeper();
+const cacheMode = await initCache();
+startRetentionSweeper(pool); // removes personal data past its retention period (see retention.js)
 
 const app = express();
 app.disable('x-powered-by');
+app.use(securityHeaders());
+app.use(timing()); // Server-Timing header + slow request log
 // Cookies are sent automatically by browsers, so refuse writes that come from another site.
 app.use((req, res, next) => {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
@@ -70,19 +79,64 @@ app.use(async (req, _res, next) => {
   next();
 });
 app.use(express.json({ limit: '1mb' }));
-app.use(express.static(path.join(ROOT, 'web')));
-app.use('/files', express.static(DOWNLOADS));
-// Profile photos keep the same file name when replaced, so make browsers re-check instead of showing the old one.
-app.use('/uploads', express.static(UPLOADS, { setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
+
+// First paint without waiting for the API: the page is served with the session, plan and jobs already in it.
+const INDEX = path.join(ROOT, 'web', 'index.html');
+const safeJson = (o) => JSON.stringify(o).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+async function limitsFor(req) {
+  const l = req.user ? await auth.planLimits(req.user.id) : { planId: 'free', label: PLANS.free.label };
+  return { plan: l.planId, label: l.label, pro: isPro(l.planId), downloads: await downloadLimits.status(subjectFor(req), await downloadRulesFor(req.user?.id)) };
+}
+app.get(['/', '/index.html'], async (req, res, next) => {
+  try {
+    const [settings, limits] = await Promise.all([req.user ? auth.settings(req.user.id) : null, limitsFor(req)]);
+    const boot = { user: req.user, platforms: PLATFORMS.map(({ id, label }) => ({ id, label })), settings, limits, jobs: allJobs(req.user).slice(0, JOBS_PAGE), company: companyInfo() };
+    const html = fs.readFileSync(INDEX, 'utf8').replace('<script type="module"', (tag) => `<script id="boot" type="application/json">${safeJson(boot)}</script>\n${tag}`);
+    res.set('Cache-Control', 'no-store').type('html').send(html);
+  } catch (e) { next(e); }
+});
+// Icons rarely change: cache for a week. The app's own code has no build step (no hashed names), so it is
+// revalidated on every load (cheap 304s) and an update is picked up right away.
+app.use('/assets', express.static(path.join(ROOT, 'web', 'assets'), { maxAge: '7d' }));
+app.use(express.static(path.join(ROOT, 'web'), { index: false, setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
+// Downloaded files: only for the account that owns the job (or, for jobs without an account, visitors without
+// one). The Remotion renderer on this machine also reads them, straight from 127.0.0.1 without the proxy.
+// job.json (internal metadata) is never served.
+const fromThisMachine = (req) => !req.headers['x-forwarded-for'] && /^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test(req.socket?.remoteAddress || '');
+// Allow-list: the decoded path must be exactly /<job id>/<a file that job lists>. Anything else ("..", encoded
+// slashes, other spellings of job.json) never reaches the disk.
+app.use('/files', (req, res, next) => {
+  let parts; try { parts = decodeURIComponent(req.path).split('/'); } catch { parts = []; }
+  const [, id, name] = parts; const job = parts.length === 3 ? getJob(id) : null;
+  if (!job || !(canAccess(job, req.user) || fromThisMachine(req)) || !listFiles(job).some((f) => f.name === name)) return res.status(404).type('text').send('Ficheiro não encontrado.');
+  return next();
+}, express.static(DOWNLOADS, { dotfiles: 'deny', index: false }));
+// Payment proofs are private: only the account that sent them, or an admin. Only this exact route serves them.
+app.get('/uploads/payment-proofs/:file', async (req, res) => {
+  const id = /^([0-9a-f]{12})\.(jpg|png|webp|pdf)$/.exec(req.params.file)?.[1];
+  const ok = id && req.user && (isAdminEmail(req.user.email) || (await pool.query('SELECT 1 FROM payment_requests WHERE id=? AND user_id=?', [id, req.user.id]))[0].length);
+  if (!ok) return res.status(404).type('text').send('Não encontrado.');
+  res.set('Cache-Control', 'private, no-store');
+  return res.sendFile(req.params.file, { root: path.join(UPLOADS, 'payment-proofs'), cacheControl: false }, (e) => { if (e && !res.headersSent) res.status(404).type('text').send('Não encontrado.'); });
+});
+// Profile photos are the only public uploads. They keep the same file name when replaced, so browsers re-check.
+app.use('/uploads/avatars', express.static(path.join(UPLOADS, 'avatars'), { dotfiles: 'deny', index: false, setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
 // Libraries that run in the browser (QR codes, video player codecs). Served from node_modules; nothing is stored per user.
 const nm = (...p) => path.join(ROOT, 'node_modules', ...p);
-app.get('/vendor/qrcode.mjs', (_req, res) => res.sendFile(nm('qrcode-generator', 'dist', 'qrcode.mjs')));
-app.use('/vendor/ffmpeg', express.static(nm('@ffmpeg', 'ffmpeg', 'dist', 'esm')));
-app.use('/vendor/ffmpeg-core', express.static(nm('@ffmpeg', 'core', 'dist', 'esm')));
-app.get('/vendor/jsqr.js', (_req, res) => res.sendFile(nm('jsqr', 'dist', 'jsQR.js')));
-app.get('/vendor/pdf.mjs', (_req, res) => res.sendFile(nm('pdfjs-dist', 'build', 'pdf.min.mjs')));
-app.get('/vendor/pdf.worker.mjs', (_req, res) => res.sendFile(nm('pdfjs-dist', 'build', 'pdf.worker.min.mjs')));
-app.get('/vendor/jszip.js', (_req, res) => res.sendFile(nm('jszip', 'dist', 'jszip.min.js')));
+const VENDOR_CACHE = { maxAge: '7d' }; // third-party libraries: only change when the package is updated
+app.get('/vendor/qrcode.mjs', (_req, res) => res.sendFile(nm('qrcode-generator', 'dist', 'qrcode.mjs'), VENDOR_CACHE));
+app.use('/vendor/ffmpeg', express.static(nm('@ffmpeg', 'ffmpeg', 'dist', 'esm'), VENDOR_CACHE));
+app.use('/vendor/ffmpeg-core', express.static(nm('@ffmpeg', 'core', 'dist', 'esm'), VENDOR_CACHE));
+app.get('/vendor/jsqr.js', (_req, res) => res.sendFile(nm('jsqr', 'dist', 'jsQR.js'), VENDOR_CACHE));
+app.get('/vendor/pdf.mjs', (_req, res) => res.sendFile(nm('pdfjs-dist', 'build', 'pdf.min.mjs'), VENDOR_CACHE));
+app.get('/vendor/pdf.worker.mjs', (_req, res) => res.sendFile(nm('pdfjs-dist', 'build', 'pdf.worker.min.mjs'), VENDOR_CACHE));
+app.get('/vendor/jszip.js', (_req, res) => res.sendFile(nm('jszip', 'dist', 'jszip.min.js'), VENDOR_CACHE));
+// Video player (xgplayer, ByteDance, MIT) and its HLS plugin for .m3u8 links.
+app.get('/vendor/xgplayer.js', (_req, res) => res.sendFile(nm('xgplayer', 'dist', 'index.min.js'), VENDOR_CACHE));
+app.get('/vendor/xgplayer.css', (_req, res) => res.sendFile(nm('xgplayer', 'dist', 'index.min.css'), VENDOR_CACHE));
+app.get('/vendor/xgplayer-hls.js', (_req, res) => res.sendFile(nm('xgplayer-hls', 'dist', 'index.min.js'), VENDOR_CACHE));
+// Accessibility audit (axe-core, dev dependency): only outside production, for testing the UI.
+if (process.env.NODE_ENV !== 'production') app.get('/vendor/axe.js', (_req, res) => res.sendFile(nm('axe-core', 'axe.min.js')));
 
 const validUrl = (u) => { try { const p = new URL(u); return p.protocol === 'http:' || p.protocol === 'https:'; } catch { return false; } };
 const fail = (res, e, code = 500) => { const f = friendly(e); res.status(code).json({ error: f.hint ? `${f.message} ${f.hint}` : f.message, detail: f.raw }); };
@@ -119,17 +173,18 @@ async function requirePro(req, res, next) {
 }
 const subsWrap = (fn) => (req, res) => { try { fn(req, res); } catch (e) { if (e instanceof subs.SubtitleError) return res.status(e.status).json({ error: e.message }); console.error(e); res.status(500).json({ error: 'Não foi possível concluir. Tenta de novo.' }); } };
 
-accountRoutes(app, { auth, keys, qrs, jobsDb, avatars, claimUnowned, disownJobs, removeOwned, mailer });
+accountRoutes(app, { pool, auth, keys, qrs, jobsDb, payments, avatars, claimUnowned, disownJobs, removeOwned, allJobs, mailer });
 billingRoutes(app, { pool, payments, mailer });
 
 app.get('/api/v1/openapi.json', (req, res) => res.json(openapi(`${req.protocol}://${req.get('host')}`)));
 app.use('/api/v1', createV1({ keys, tools, startDownload, validUrl, getJob, remove, pub, listFiles, canAccessKey: (job, rec) => job.kind !== 'model' && job.userId === rec.userId }));
 app.get('/api/health', (_req, res) => res.json({ ...tools(), ...stats() }));
 // The plan and what is left of today's free allowance, for the quality picker and the pricing page.
-app.get('/api/limits', async (req, res) => {
-  const l = req.user ? await auth.planLimits(req.user.id) : { planId: 'free', label: PLANS.free.label };
-  res.json({ plan: l.planId, label: l.label, pro: isPro(l.planId), downloads: await downloadLimits.status(subjectFor(req), await downloadRulesFor(req.user?.id)) });
-});
+app.get('/api/limits', async (req, res) => res.json(await limitsFor(req)));
+// Company details shown in the footer, Terms and Privacy Policy (from .env, COMPANY_*).
+app.get('/api/legal', (_req, res) => res.json(companyInfo()));
+// Slow requests seen since start-up (admins only).
+app.get('/api/admin/slow', (req, res) => (req.user && isAdminEmail(req.user.email) ? res.json({ cache: cacheMode, requests: slowRequests() }) : res.status(404).json({ error: 'Não encontrado.' })));
 
 app.post('/api/info', async (req, res) => {
   const { url, playlist = false } = req.body || {};
@@ -139,7 +194,7 @@ app.post('/api/info', async (req, res) => {
   const looksLikePlaylist = u.searchParams.has('list') || /\/playlist|\/sets\//.test(u.pathname);
   try {
     const cb = req.user ? (await auth.settings(req.user.id)).cookiesBrowser : '';
-    const out = await run(t.ytdlp, [...(COOKIE_BROWSERS.includes(cb) ? ['--cookies-from-browser', cb] : []), ...(playlist ? ['-J', '--flat-playlist', '--', url] : ['-J', '--no-playlist', '--', url])]);
+    const out = await run(t.ytdlp, [...(COOKIE_BROWSERS.includes(cb) ? ['--cookies-from-browser', cb] : []), ...(playlist ? ['-J', '--flat-playlist', '--', url] : ['-J', '--no-playlist', '--', url])], { timeoutMs: 90_000 });
     const j = JSON.parse(out);
     if (j._type === 'playlist') {
       const entries = (j.entries || []).filter(Boolean);
@@ -167,7 +222,7 @@ async function startDownload(t, { url, kind = 'video', height, playlist = false,
     if (used >= quotaBytes) throw new QuotaError(`Estás sem espaço (${Math.round(used / (1024 * 1024))} de ${limits.storageMB} MB usados). Apaga trabalhos antigos para libertar espaço, ou atualiza para o Pro.`, 'storage_quota_exceeded');
   }
   const booking = await downloadLimits.reserve(subject || subjectOf({ userId }), rules, { kind, height, playlist, limit });
-  const job = newJob({ url, title: typeof title === 'string' && title ? title.slice(0, 200) : url, platform: platformOf(url), userId, ttlMinutes, priority });
+  const job = newJob({ url, title: typeof title === 'string' && title ? title.slice(0, 200) : url, platform: platformOf(url), userId, ttlMinutes, priority, quality: kind === 'audio' ? 'audio' : Number(height) || 0 });
   const args = ['--newline', '--ffmpeg-location', path.dirname(t.ffmpeg), '--restrict-filenames',
     '--progress-template', 'PROGRESS %(progress._percent_str)s|%(info.playlist_index)s|%(info.n_entries)s|%(progress._speed_str)s|%(progress._eta_str)s|%(progress._downloaded_bytes_str)s|%(progress._total_bytes_str)s|%(progress._total_bytes_estimate_str)s',
     '--progress', '--print', 'before_dl:TITLE %(title)s']; // --print implies quiet; --progress keeps the progress lines
@@ -242,8 +297,17 @@ app.post('/api/transcribe', requirePro, (req, res) => {
     const common = ['-m', model, '-f', 'audio.wav', '-l', lang, ...(translate ? ['-tr'] : [])];
     update(job, { stage: translate ? 'a transcrever e traduzir' : 'a transcrever', progress: 10 });
     const span = words ? 45 : 90;
+    const live = [];
+    const seg = /^\[(\d+):(\d+):(\d+)[.,](\d+)\s*-->\s*(\d+):(\d+):(\d+)[.,](\d+)\]\s*(.*)$/;
+    const sec = (h, m, s, ms) => +h * 3600 + +m * 60 + +s + +ms / 1000;
     await run(t.whisper, [...common, '-osrt', '-ovtt', '-otxt', '-of', base, '-pp'],
-      { cwd: job.dir, signal, onLine: (l) => { const m = l.match(/progress\s*=\s*(\d+)%/); if (m) update(job, { progress: 10 + Number(m[1]) * span / 100 }); } });
+      { cwd: job.dir, signal, onLine: (l) => {
+        const m = l.match(/progress\s*=\s*(\d+)%/); if (m) return update(job, { progress: 10 + Number(m[1]) * span / 100 });
+        const g = seg.exec(l.trim()); if (!g || !g[9].trim()) return undefined;
+        live.push({ start: sec(g[1], g[2], g[3], g[4]), end: sec(g[5], g[6], g[7], g[8]), text: g[9].trim() });
+        return update(job, { partial: { base, count: live.length, cues: live.slice(-40) } });
+      } });
+    update(job, { partial: null });
     if (words) {
       update(job, { stage: 'a marcar palavra a palavra' });
       await run(t.whisper, [...common, '-ml', '1', '-sow', '-osrt', '-of', `${base}.words`, '-pp'],
@@ -327,7 +391,15 @@ app.put('/api/jobs/:id/subtitles/:base', requirePro, subsWrap((req, res) => { co
 app.post('/api/jobs/:id/subtitles/:base/approve', requirePro, subsWrap((req, res) => { const j = jobOr404(req, res); if (j) res.json(subs.approve(j.dir, req.params.base)); }));
 
 // ---- job management ----
-app.get('/api/jobs', (req, res) => res.json(allJobs(req.user)));
+// Newest first, in pages: ?limit=N (max 500) and ?before=<createdAt of the last one you have>.
+// The X-Has-More header says whether there are older ones.
+const JOBS_PAGE = 500;
+app.get('/api/jobs', (req, res) => {
+  const limit = Math.min(JOBS_PAGE, Math.max(1, Number(req.query.limit) || JOBS_PAGE));
+  const before = Number(req.query.before) || Infinity;
+  const all = allJobs(req.user).filter((j) => j.createdAt < before);
+  res.set('X-Has-More', all.length > limit ? '1' : '0').json(all.slice(0, limit));
+});
 app.get('/api/jobs/:id', (req, res) => { const j = jobOr404(req, res); if (j) res.json(pub(j)); });
 app.post('/api/jobs/:id/cancel', (req, res) => { const j = jobOr404(req, res); if (j) res.json({ cancelled: cancel(j) }); });
 // Deleting is always the user's explicit choice; nothing is ever cleaned up automatically.

@@ -35,7 +35,7 @@ export function openAuth(mode = 'login', onDone = null) {
       h('label', { class: 'field' }, h('span', {}, reg ? 'Palavra-passe (mínimo 8 caracteres)' : 'Palavra-passe'), h('div', { class: 'pw' }, pw, eye)),
       err, submit,
       reg ? null : h('details', { class: 'small mut' }, h('summary', { style: 'cursor:pointer' }, 'Esqueceste a palavra-passe?'), h('p', { style: 'margin:8px 0 0' }, 'Não enviamos emails: a app corre no teu computador. No terminal, na pasta do projeto, corre ', h('code', {}, 'npm run account -- reset o-teu-email'), ' e escolhe uma nova.')),
-      h('p', { class: 'mut small' }, 'A sessão fica guardada num cookie neste computador durante 30 dias. A conta e os dados ficam só aqui, nunca saem do teu computador.'));
+      h('p', { class: 'mut small' }, 'A sessão fica guardada num cookie essencial durante 30 dias. Pedimos só nome, email e palavra-passe, e não os partilhamos com ninguém. Vê a Política de privacidade (rodapé).'));
     dlg.replaceChildren(form); (reg ? name : email).focus();
   };
   dlg.addEventListener('cancel', () => setTimeout(() => dlg.remove(), 0));
