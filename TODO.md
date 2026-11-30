@@ -40,7 +40,7 @@
 - [x] Dados pessoais no perfil (género, ano de nascimento, localização, telefone; opcionais, para estatísticas agregadas) e recorte da foto antes de enviar (arrastar e ampliar)
 - [x] Correção: `api()` ignorava o `method` pedido quando havia corpo (mudar destino/pausar QR, mudar nome, apagar conta e guardar definições falhavam); erro do Vimeo "só funciona com sessão iniciada" agora reconhecido com sugestão de ligar os cookies do navegador
 - [x] **Armazenamento por plano**: quota (1/5/15/30 GB) e validade (60 min / 30-60 dias) por conta (`server/plans.js`); passada a validade o ficheiro apaga-se sozinho (trabalho fica "expirado" no histórico); acima da quota, novo download é recusado com link para os planos; sem conta aplica-se só o prazo gratuito, sem quota
-- [x] **Planos Pro em Kz** (Base 4000, Plus 8000, Max 12000) e pacotes de armazenamento extra (+5/15/30 GB); fila com prioridade para contas Pro, limite global de 20 tarefas em paralelo a proteger o servidor (`server/jobs.js`)
+- [x] **Planos Pro em Kz** (Base 4000, Plus 7000, Max 10000) e pacotes de armazenamento extra (+5/15/30 GB); fila com prioridade para contas Pro, limite global de 20 tarefas em paralelo a proteger o servidor (`server/jobs.js`)
 - [x] **Pagamento manual**: pedido com referência e dados de pagamento (`PAYMENT_BANK_NAME`/`PAYMENT_IBAN`/`PAYMENT_MULTICAIXA`), upload do comprovativo, aprovação/rejeição por um admin (`ADMIN_EMAILS`) em `#/admin`
 - [x] **Emails** (`server/mailer.js`, tabela `mail_log`): pedido recebido/aprovado/rejeitado, armazenamento cheio, conta apagada, confirmação de newsletter — prontos a ligar a um SMTP real (`SMTP_URL`)
 - [x] **Newsletter** no rodapé: subscrever/cancelar por email

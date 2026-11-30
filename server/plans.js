@@ -21,7 +21,7 @@ export const PLANS = {
     benefits: ['Downloads sem limite diário, sempre na qualidade máxima', 'Transcrição, tradução e edição das legendas', 'No leitor: outra qualidade, transcrever e legendar', '5 GB de armazenamento', 'Os ficheiros ficam 30 dias disponíveis', 'Fila prioritária', '50 códigos QR e 50 vídeos por dia na API'],
   },
   pro_plus: {
-    label: 'Pro Plus', price: 8000,
+    label: 'Pro Plus', price: 7000,
     storageMB: 15 * 1024, ttlMinutes: 30 * 24 * 60,
     maxParallel: 5, priority: true,
     downloads: null, // no daily limit
@@ -29,7 +29,7 @@ export const PLANS = {
     benefits: ['Downloads sem limite diário, sempre na qualidade máxima', 'Transcrição, tradução e edição das legendas', 'No leitor: outra qualidade, transcrever e legendar', '15 GB de armazenamento', 'Os ficheiros ficam 30 dias disponíveis', 'Fila prioritária', '150 códigos QR e 150 vídeos por dia na API'],
   },
   pro_max: {
-    label: 'Pro Max', price: 12000,
+    label: 'Pro Max', price: 10000,
     storageMB: 30 * 1024, ttlMinutes: 60 * 24 * 60,
     maxParallel: 5, priority: true,
     downloads: null, // no daily limit
