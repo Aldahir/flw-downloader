@@ -40,7 +40,7 @@
 - [x] Dados pessoais no perfil (género, ano de nascimento, localização, telefone; opcionais, para estatísticas agregadas) e recorte da foto antes de enviar (arrastar e ampliar)
 - [x] Correção: `api()` ignorava o `method` pedido quando havia corpo (mudar destino/pausar QR, mudar nome, apagar conta e guardar definições falhavam); erro do Vimeo "só funciona com sessão iniciada" agora reconhecido com sugestão de ligar os cookies do navegador
 - [x] **Armazenamento por plano**: quota (1/5/15/30 GB) e validade (60 min / 30-60 dias) por conta (`server/plans.js`); passada a validade o ficheiro apaga-se sozinho (trabalho fica "expirado" no histórico); acima da quota, novo download é recusado com link para os planos; sem conta aplica-se só o prazo gratuito, sem quota
-- [x] **Planos Pro em Kz** (Base 4000, Plus 8000, Max 12000) e pacotes de armazenamento extra (+5/15/30 GB); fila com prioridade para contas Pro, limite global de 20 tarefas em paralelo a proteger o servidor (`server/jobs.js`)
+- [x] **Planos Pro em Kz** (Base 4000, Plus 7000, Max 10000) e pacotes de armazenamento extra (+5/15/30 GB); fila com prioridade para contas Pro, limite global de 20 tarefas em paralelo a proteger o servidor (`server/jobs.js`)
 - [x] **Pagamento manual**: pedido com referência e dados de pagamento (`PAYMENT_BANK_NAME`/`PAYMENT_IBAN`/`PAYMENT_MULTICAIXA`), upload do comprovativo, aprovação/rejeição por um admin (`ADMIN_EMAILS`) em `#/admin`
 - [x] **Emails** (`server/mailer.js`, tabela `mail_log`): pedido recebido/aprovado/rejeitado, armazenamento cheio, conta apagada, confirmação de newsletter — prontos a ligar a um SMTP real (`SMTP_URL`)
 - [x] **Newsletter** no rodapé: subscrever/cancelar por email
@@ -48,7 +48,7 @@
 ## Depois
 - [ ] **API para vender** (ver decisões em aberto abaixo): alojar com HTTPS, domínio, CORS, termos de uso e política de direitos de autor para o download de vídeos, deteção de abuso, painel de utilização
 - [ ] QR dinâmicos (endereço curto editável + contagem de leituras): precisa de servidor sempre ligado e base de dados
-- [ ] QR: mais padrões e marcadores (como os da API do qr.io), gradientes, molduras com balão/telemóvel, lote (CSV → ZIP), histórico local de códigos criados
+- [ ] QR: mais padrões e marcadores (como os da API do qr.io), gradientes, molduras com balão/telemóvel, lote (CSV → ZIP), histórico de códigos criados
 - [ ] Testar e ajustar no Windows
 - [ ] Instalação guiada de componentes no browser (inclui FFmpeg com libass/codecs completos)
 - [ ] Extensão de browser
@@ -58,10 +58,10 @@
 - [ ] Email de notificação quando um pedido de pagamento é aprovado/rejeitado para o admin também (hoje só o utilizador recebe)
 
 ## Decisões em aberto (base de dados e conta)
-- Backups da base de dados e onde guardar: hoje só existe no MySQL deste computador
+- Backups da base de dados e onde guardar: definir onde guardar no servidor de produção
 - Recuperação de palavra-passe por email (precisa de `SMTP_URL` configurado) e verificação de email
-- Migrar os ficheiros (vídeos e fotos) para armazenamento na nuvem (S3/R2) quando o servidor for público — por agora é só disco local com quota/validade por plano
-- QR dinâmicos fora do computador: definir `PUBLIC_URL`, domínio e HTTPS
+- Migrar os ficheiros (vídeos e fotos) para armazenamento na nuvem (S3/R2) — por agora é o disco do servidor, com quota/validade por plano
+- Domínio (compra em breve): definir `PUBLIC_URL` com `https://`, `server_name` e certificado no Nginx
 
 ## Decisões em aberto (API)
 - Onde alojar e como limitar abusos do download de vídeos (direitos de autor, termos dos sites)

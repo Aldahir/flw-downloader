@@ -1,4 +1,5 @@
 import { h, fill, icon } from '../lib/dom.js';
+import { Skeleton } from '../lib/skeleton.js';
 import { api } from '../lib/api.js';
 import { toast } from '../lib/toast.js';
 import { buildSvg } from '../lib/qr-render.js';
@@ -17,14 +18,13 @@ async function QrImage(code) { const o = await draw(code); return { ...o, img: h
 export function QrTab(ctx) {
   const root = h('div', { class: 'panel' }); let open = null;
   async function list() {
-    open = null; fill(root, h('p', { class: 'mut' }, 'A carregar…'));
+    open = null; fill(root, Skeleton({ lines: 2, cards: 3 }));
     let codes; try { codes = (await api('/api/me/qr')).codes; } catch (e) { return fill(root, h('p', { class: 'msg bad' }, e.message)); }
     const imgs = await Promise.all(codes.map((c) => QrImage(c).catch(() => null)));
     const title = h('input', { class: 'input', placeholder: 'Nome (ex.: Cartaz da loja)', maxlength: 80, 'aria-label': 'Nome do código', style: 'flex:1 1 200px' });
     const target = h('input', { class: 'input', placeholder: 'Destino (ex.: exemplo.com/promo)', 'aria-label': 'Endereço de destino', style: 'flex:2 1 260px' });
     const err = h('p', { class: 'msg bad', role: 'alert', hidden: true });
-    fill(root, h('h2', {}, 'Códigos QR dinâmicos e leituras'), h('p', { class: 'mut' }, 'Um código dinâmico aponta para um endereço curto. Podes mudar o destino sem reimprimir e ver quando, onde e com que aparelhos foi lido. A localização é aproximada (por IP, numa base de dados local) e o IP não é guardado.'),
-      h('div', { class: 'msg warn' }, 'Para os códigos funcionarem fora do teu computador, o servidor tem de ser acessível pela internet e ter a variável PUBLIC_URL definida. Neste momento o endereço curto é ', h('code', {}, codes[0]?.shortUrl.replace(/\/q\/.*/, '') || location.origin), '.'),
+    fill(root, h('h2', {}, 'Códigos QR dinâmicos e leituras'), h('p', { class: 'mut' }, 'Um código dinâmico aponta para um endereço curto. Podes mudar o destino sem reimprimir e ver quando, onde e com que aparelhos foi lido. A localização é aproximada (por IP) e o IP não é guardado.'),
       h('form', { class: 'card row', onsubmit: async (e) => { e.preventDefault(); err.hidden = true; try { await api('/api/me/qr', { body: { title: title.value, target: target.value, type: 'url' } }); toast('Código criado.'); list(); } catch (er) { err.textContent = er.message; err.hidden = false; } } }, title, target, h('button', { class: 'btn', type: 'submit' }, icon('qr-code'), 'Criar código dinâmico')), err,
       codes.length ? h('div', { class: 'qr-cards' }, codes.map((c, i) => h('article', { class: 'card qr-card' }, imgs[i]?.img || h('div', { class: 'qr-thumb' }),
         h('div', { class: 'grow' }, h('h3', {}, c.title), h('p', { class: 'mut small', style: 'overflow-wrap:anywhere' }, c.target), h('p', { class: 'small' }, h('code', {}, c.shortUrl)),
@@ -32,7 +32,7 @@ export function QrTab(ctx) {
   }
 
   async function details(id) {
-    fill(root, h('p', { class: 'mut' }, 'A carregar relatório…'));
+    fill(root, Skeleton({ lines: 2, box: true }));
     let s; try { s = await api(`/api/me/qr/${id}/stats?days=30`); } catch (e) { return fill(root, h('p', { class: 'msg bad' }, e.message)); }
     const c = s.qr; const q = await QrImage(c).catch(() => null);
     const target = h('input', { class: 'input', value: c.target, 'aria-label': 'Destino' }); const msg = h('p', { class: 'msg', hidden: true });

@@ -15,7 +15,7 @@ export function DownloadItem(job, { onOpen, onDelete }) {
     const imp = j.kind === 'import'; const pid = j.platform || 'other';
     fill(thumb, imp || pid === 'other' ? icon(imp ? 'file-play' : 'film') : brand(pid, ''));
     title.textContent = j.title || j.url || j.id;
-    const bits = [imp ? 'Ficheiro local' : platformLabel(pid)];
+    const bits = [imp ? 'Ficheiro enviado' : platformLabel(pid)];
     const total = j.files.filter((f) => !f.name.endsWith('.json')).reduce((s, f) => s + f.size, 0);
     if (j.status === 'done' && total) bits.push(fmtSize(total));
     sub.textContent = bits.join(' · ');
