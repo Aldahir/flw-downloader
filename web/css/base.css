@@ -3,7 +3,14 @@ html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font: 16px/1.5 var(--font); }
 body:has(dialog[open]) { overflow: hidden; }
 img, svg { max-width: 100%; display: block; }
-h1, h2, h3, p { margin: 0; }
+:where(h1, h2, h3, p) { margin: 0; }
+/* Space between a title and its supporting text: the only rule for it, in the whole app.
+   Containers that already space their children with "gap" are listed below so the two don't add up. */
+:where(h1 + p, h1 + ul, h1 + ol) { margin-top: 16px; }
+:where(h2 + p, h2 + ul, h2 + ol) { margin-top: 12px; }
+:where(h3 + p, h3 + ul, h3 + ol, h3 + small, h3 + div) { margin-top: 8px; }
+:where(p + p, p + ul, ul + p, ol + p) { margin-top: 12px; }
+:where(.page-head, .sec-head, .panel, .sheet, .band-in, .doc) > :where(p, ul, ol, div) { margin-top: 0; }
 h1 { font-size: clamp(2.1rem, 5.2vw, 3.6rem); line-height: 1.08; letter-spacing: -.02em; font-weight: 750; }
 h2 { font-size: clamp(1.25rem, 2.4vw, 1.6rem); line-height: 1.2; letter-spacing: -.01em; font-weight: 700; }
 h3 { font-size: 1rem; font-weight: 650; }

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { GLOBAL_MAX_PARALLEL } from './plans.js';
-import { friendly } from './errors.js';
+import { friendly, hidePaths } from './errors.js';
 import { platformOf } from './platforms.js';
 
 export const DOWNLOADS = path.resolve(process.env.FLW_DOWNLOADS || 'downloads');
@@ -13,7 +13,7 @@ const waiting = []; // queued tasks
 let active = 0;
 
 const META = 'job.json';
-const PERSISTED = ['id', 'kind', 'title', 'url', 'status', 'stage', 'progress', 'error', 'errorDetail', 'createdAt', 'platform', 'userId', 'priority', 'ttlMinutes', 'expiresAt'];
+const PERSISTED = ['id', 'kind', 'title', 'url', 'status', 'stage', 'progress', 'error', 'errorDetail', 'createdAt', 'platform', 'userId', 'priority', 'ttlMinutes', 'expiresAt', 'quality', 'anonId'];
 
 // yt-dlp keeps temp files while downloading (.part, .ytdl, .part-FragN, .temp) and deletes them at any moment.
 const isTemp = (f) => /\.(part|ytdl|temp)$|\.part-Frag\d+/.test(f);
@@ -31,10 +31,11 @@ export function listFiles(job) {
 
 export const pub = (j) => ({
   id: j.id, kind: j.kind, title: j.title, url: j.url, status: j.status, stage: j.stage, progress: j.progress,
-  error: j.error, errorDetail: j.errorDetail, createdAt: j.createdAt, files: (j.status === 'deleted' || j.status === 'expired') ? [] : listFiles(j),
+  error: j.error, errorDetail: hidePaths(j.errorDetail), createdAt: j.createdAt, files: (j.status === 'deleted' || j.status === 'expired') ? [] : listFiles(j),
   queuePosition: j.status === 'queued' ? waiting.findIndex((w) => w.job === j) + 1 : 0,
   platform: j.platform || platformOf(j.url), speed: j.speed || '', eta: j.eta || '', sizeText: j.sizeText || '',
-  expiresAt: j.expiresAt || null,
+  expiresAt: j.expiresAt || null, quality: j.quality ?? null,
+  partial: j.status === 'running' ? (j.partial || null) : null, // live transcription (not saved to disk)
 });
 // Bytes currently on disk across an account's finished (not yet expired/deleted) jobs — used to enforce the plan's storage quota.
 export const usedBytes = (userId) => [...jobs.values()].filter((j) => j.kind !== 'model' && j.userId === userId && j.status === 'done')
@@ -42,7 +43,8 @@ export const usedBytes = (userId) => [...jobs.values()].filter((j) => j.kind !==
 
 // Jobs belong to the account that created them (null = nobody logged in). Model downloads are shared.
 export const ownerId = (user) => (user ? user.id : null);
-export const canAccess = (job, user) => job.kind === 'model' || (job.userId ?? null) === ownerId(user);
+// A job without an account belongs to the browser that started it (anonId = hash of that browser's cookie).
+export const canAccess = (job, user, anonId = null) => job.kind === 'model' || (job.userId ? job.userId === ownerId(user) : !!job.anonId && job.anonId === anonId);
 
 // Optional listener (the MySQL history mirror). Set once at startup; absent in unit tests.
 let sink = null;
@@ -95,11 +97,7 @@ export function newJob(extra = {}) {
   return job;
 }
 export const getJob = (id) => jobs.get(id);
-// The first account created on this computer inherits the jobs made before accounts existed.
-export function claimUnowned(userId) {
-  for (const j of jobs.values()) if (j.kind !== 'model' && !j.userId) { j.userId = userId; persist(j); }
-}
-export const allJobs = (user) => [...jobs.values()].filter((j) => j.kind !== 'model' && canAccess(j, user)).sort((a, b) => b.createdAt - a.createdAt).map(pub);
+export const allJobs = (user, anonId = null) => [...jobs.values()].filter((j) => j.kind !== 'model' && canAccess(j, user, anonId)).sort((a, b) => b.createdAt - a.createdAt).map(pub);
 
 // ---- queue ----
 function pump() {
@@ -150,7 +148,6 @@ export function cancel(job) {
 }
 
 // Account deleted: keep the files (never auto-delete) and make them visible again without an account.
-export function disownJobs(userId) { for (const j of jobs.values()) if (j.userId === userId) { j.userId = null; persist(j); } }
 export function removeOwned(userId) { for (const j of [...jobs.values()]) if (j.userId === userId) remove(j); }
 
 export function remove(job) {
@@ -172,7 +169,9 @@ export const stats = () => ({ active, queued: waiting.length, maxParallel: GLOBA
 // it is still queued/running, and a job the user already deleted is simply gone, not "expired".
 export function sweepExpired() {
   const now = Date.now();
-  for (const job of jobs.values()) {
+  for (const job of [...jobs.values()]) {
+    // Without an account nothing is kept: not even the record, once it expires or a day has passed.
+    if (!job.userId && job.kind !== 'model' && !['running', 'queued'].includes(job.status) && ((job.expiresAt && job.expiresAt <= now) || now - job.createdAt > 86_400_000)) { remove(job); continue; }
     if (job.status === 'done' && job.expiresAt && job.expiresAt <= now) {
       fs.rmSync(job.dir, { recursive: true, force: true });
       fs.mkdirSync(job.dir, { recursive: true });

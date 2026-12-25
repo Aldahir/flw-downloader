@@ -1,4 +1,4 @@
-// Uses the MySQL already installed on this computer (the system service, e.g. "brew services start mysql"
+// Uses the MySQL of the server, or one already installed (the system service, e.g. "brew services start mysql"
 // on macOS), on its normal port (3306 by default). This script does not start or stop that server — only
 // `brew services` (or your OS's service manager) does that — it just prepares the app's own database and user.
 //   npm run db:setup   first time (and whenever credentials change): create the databases and app user, write .env

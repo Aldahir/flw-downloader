@@ -23,11 +23,11 @@ export function createKeys(pool, { planLimitsFor = async () => ({ api: PLANS.fre
       const [rows] = await pool.query('SELECT k.id, k.name, k.prefix, k.created_at, k.last_used, COALESCE(u.qr,0) qr, COALESCE(u.videos,0) videos FROM api_keys k LEFT JOIN api_usage u ON u.key_id=k.id AND u.day=UTC_DATE() WHERE k.user_id=? ORDER BY k.created_at', [userId]);
       return rows.map((r) => ({ id: r.id, name: r.name, prefix: r.prefix, createdAt: new Date(r.created_at).getTime(), lastUsed: r.last_used ? new Date(r.last_used).getTime() : null, usage: { qr: r.qr, videos: r.videos } }));
     },
-    async revoke(userId, id) { const [r] = await pool.query('DELETE FROM api_keys WHERE id=? AND user_id=?', [id, userId]); if (!r.affectedRows) throw new KeyError('Chave não encontrada.', 404); },
+    async revoke(userId, id) { const k = await one('SELECT name FROM api_keys WHERE id=? AND user_id=?', [id, userId]); const [r] = await pool.query('DELETE FROM api_keys WHERE id=? AND user_id=?', [id, userId]); if (!r.affectedRows) throw new KeyError('Chave não encontrada.', 404); return k?.name; },
     // Returns { id, userId } or null.
     async verify(raw) {
       if (typeof raw !== 'string' || !raw.startsWith('flw_') || raw.length > 100) return null;
-      const k = await one('SELECT id, user_id FROM api_keys WHERE hash=?', [sha(raw)]); return k ? { id: k.id, userId: k.user_id } : null;
+      const k = await one("SELECT k.id, k.user_id FROM api_keys k JOIN users u ON u.id=k.user_id WHERE k.hash=? AND u.status='active'", [sha(raw)]); return k ? { id: k.id, userId: k.user_id } : null;
     },
     // Count one use of `kind` ('qr' | 'videos') atomically; refuses (ok:false) once the daily quota is spent.
     async consume(rec, kind) {

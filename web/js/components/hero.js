@@ -26,7 +26,7 @@ export function Hero() {
     TILES.map(([id, l, t, d]) => h('span', { class: 'tile', style: `left:${l};top:${t};animation-delay:${d}` }, brand(id, ''))));
   return h('section', { class: 'hero' }, h('div', { class: 'wrap' },
     h('div', {},
-      h('p', { class: 'eyebrow' }, 'Rápido, local e sem anúncios'),
+      h('p', { class: 'eyebrow' }, 'Rápido, online e sem anúncios'),
       h('h1', {}, 'Descarrega de ', h('span', { class: 'hl' }, 'múltiplas'), ' fontes'),
       h('p', { class: 'lead' }, 'Cola o link de um vídeo ou playlist do YouTube, Instagram, TikTok, Facebook, X, Vimeo e muitos outros sites. Escolhes a qualidade e ele trata do resto.'),
       h('form', { class: 'paste', onsubmit: (e) => { e.preventDefault(); analyse(); } }, icon('link'), input, btn),

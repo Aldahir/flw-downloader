@@ -16,7 +16,7 @@ const view = (r) => ({ id: r.id, code: r.code, title: r.title, type: r.type, tar
 
 export function createQrDynamic(pool) {
   const one = async (sql, a) => (await pool.query(sql, a))[0][0];
-  const mine = async (userId, id) => { const r = await one('SELECT * FROM qr_codes WHERE id=? AND user_id=?', [id, userId]); if (!r) throw new QrDynError('Código não encontrado.', 404); return r; };
+  const mine = async (userId, id) => { const r = await one('SELECT id, user_id, code, title, type, target, active, design, created_at FROM qr_codes WHERE id=? AND user_id=?', [id, userId]); if (!r) throw new QrDynError('Código não encontrado.', 404); return r; };
   return {
     async create(userId, { title, target, type = 'url', design }) {
       title = String(title || '').trim().slice(0, 80); const t = httpUrl(target);
@@ -30,7 +30,7 @@ export function createQrDynamic(pool) {
       return view(await mine(userId, id));
     },
     async list(userId) {
-      const [rows] = await pool.query('SELECT q.*, (SELECT COUNT(*) FROM qr_scans s WHERE s.qr_id=q.id) scans, (SELECT MAX(at) FROM qr_scans s WHERE s.qr_id=q.id) last_scan FROM qr_codes q WHERE q.user_id=? ORDER BY q.created_at DESC', [userId]);
+      const [rows] = await pool.query('SELECT q.id, q.code, q.title, q.type, q.target, q.active, q.design, q.created_at, COUNT(s.id) scans, MAX(s.at) last_scan FROM qr_codes q LEFT JOIN qr_scans s ON s.qr_id = q.id WHERE q.user_id=? GROUP BY q.id ORDER BY q.created_at DESC', [userId]);
       return rows.map(view);
     },
     async update(userId, id, b = {}) {

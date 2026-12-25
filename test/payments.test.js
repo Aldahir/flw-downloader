@@ -29,11 +29,12 @@ test('create validates the item, gives a reference, and caps pending requests at
   await assert.rejects(payments.create(userId, { kind: 'plan', itemId: 'pro_max' }), PaymentError);
 });
 
-test('cancel only removes one\'s own pending request', { skip }, async () => {
+test('cancel only marks one\'s own pending request', { skip }, async () => {
   const r = await payments.create(userId, { kind: 'plan', itemId: 'pro_base' });
   await assert.rejects(payments.cancel('someone-else', r.id), PaymentError);
   await payments.cancel(userId, r.id);
-  assert.deepEqual(await payments.mine(userId), []);
+  assert.equal((await payments.mine(userId))[0].status, 'cancelled'); // kept on record
+  await assert.rejects(payments.cancel(userId, r.id), PaymentError);
 });
 
 test('approving a plan request activates it with 30 days left, keeping any storage add-on already bought', { skip }, async () => {

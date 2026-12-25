@@ -8,7 +8,7 @@ export function PlatformGrid() {
     const done = [...store.jobs.values()].filter((j) => j.status === 'done' && j.kind !== 'import');
     const counts = countByPlatform(done);
     const items = [...store.platforms.map((p) => [p.id, p.label]), ['other', 'Outras fontes']];
-    root.replaceChildren(...items.map(([id, label]) => h('a', { class: 'pcard', href: `#/historico?p=${id}`, 'aria-label': `${label}: ${counts.get(id) || 0} downloads. Ver histórico` },
+    root.replaceChildren(...items.map(([id, label]) => h('a', { class: 'pcard', href: `#/historico?p=${id}`, title: 'Ver o histórico desta plataforma' },
       h('span', { class: 'tilebox' }, id === 'other' ? icon('film') : brand(id, '')),
       h('strong', {}, label), h('span', { class: 'lbl' }, 'Total de downloads'), h('span', { class: 'num' }, counts.get(id) || 0))));
   };

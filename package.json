@@ -1,6 +1,6 @@
 {
   "name": "flw-downloader",
-  "description":"FLW Downloader é uma aplicação web que junta, numa só ferramenta, download de vídeo/áudio, transcrição por IA, legendas estilizadas e geração/leitura de códigos QR, com uma API pública para quem quiser construir por cima.",
+  "description": "FLW Downloader é uma aplicação web que junta, numa só ferramenta, download de vídeo/áudio, transcrição por IA, legendas estilizadas e geração/leitura de códigos QR, com uma API pública para quem quiser construir por cima.",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -8,8 +8,9 @@
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
     "doctor": "node scripts/doctor.js",
-    "test": "node --test --test-concurrency=1 test/",
+    "test": "node --test --test-concurrency=1 \"test/**/*.test.js\"",
     "account": "node scripts/account.js",
+    "emails:preview": "node scripts/emails-preview.js",
     "db:setup": "node scripts/db.js setup",
     "db:status": "node scripts/db.js status"
   },
@@ -30,6 +31,11 @@
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "remotion": "4.0.250",
-    "sharp": "^0.35.5"
+    "sharp": "^0.35.5",
+    "xgplayer": "3.0.27",
+    "xgplayer-hls": "3.0.27"
+  },
+  "devDependencies": {
+    "axe-core": "4.14.0"
   }
 }

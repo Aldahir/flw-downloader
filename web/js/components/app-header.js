@@ -12,8 +12,8 @@ const TOOL_LINKS = [
   ['qr', 'qr-code', 'Códigos QR', 'Texto, link, Wi-Fi, contacto…'],
   ['leitor-qr', 'scan-line', 'Leitor de QR', 'Pela câmara, imagem ou PDF'],
   ['legendas', 'captions', 'Legendas', 'Transcrever, traduzir e gravar'],
-  ['modelos', 'download', 'Modelos Whisper', 'Escolher e instalar modelos'],
-  ['componentes', 'wrench', 'Componentes', 'yt-dlp, FFmpeg, Whisper'],
+  ['modelos', 'download', 'Modelos Whisper', 'Escolher e instalar modelos', true],
+  ['componentes', 'wrench', 'Componentes', 'yt-dlp, FFmpeg, Whisper', true],
 ];
 
 export function AppHeader(ctx) {
@@ -30,11 +30,12 @@ export function AppHeader(ctx) {
     const route = ctx.route.page;
     const tools = h('div', { class: 'menu' },
       h('button', { class: 'nav-btn', 'aria-expanded': String(toolsOpen), 'aria-haspopup': 'true', 'aria-current': route === 'ferramentas' ? 'page' : null, onclick: (e) => { e.stopPropagation(); toolsOpen = !toolsOpen; drawNav(); } }, icon('wrench'), 'Ferramentas', icon('chevron-down')),
-      toolsOpen ? h('div', { class: 'menu-pop' }, TOOL_LINKS.map(([id, ic, t, d]) => h('a', { href: `#/ferramentas/${id}`, onclick: () => { nav.classList.remove('open'); closeAll(); } }, icon(ic), h('span', {}, t, h('small', {}, d))))) : null);
+      toolsOpen ? h('div', { class: 'menu-pop' }, TOOL_LINKS.filter((t) => !t[4] || store.user?.isAdmin).map(([id, ic, t, d]) => h('a', { href: `#/ferramentas/${id}`, onclick: () => { nav.classList.remove('open'); closeAll(); } }, icon(ic), h('span', {}, t, h('small', {}, d))))) : null);
     fill(nav, 
       h('a', { href: '#/', 'aria-current': route === 'home' ? 'page' : null, onclick: () => nav.classList.remove('open') }, icon('download'), 'Transferir'),
       h('a', { href: '#/historico', 'aria-current': route === 'historico' ? 'page' : null, onclick: () => nav.classList.remove('open') }, icon('history'), 'Histórico'),
-      h('a', { href: '#/api', 'aria-current': route === 'api' ? 'page' : null, onclick: () => nav.classList.remove('open') }, icon('code'), 'API'), tools);
+      h('a', { href: '#/api', 'aria-current': route === 'api' ? 'page' : null, onclick: () => nav.classList.remove('open') }, icon('code'), 'API'), tools,
+      h('a', { href: '#/precos', 'aria-current': route === 'precos' ? 'page' : null, onclick: () => nav.classList.remove('open') }, icon('zap'), 'Preços'));
   }
 
   let userOpen = false;
@@ -55,9 +56,11 @@ export function AppHeader(ctx) {
           h('button', { onclick: async () => { await api('/api/auth/logout', { method: 'POST', body: {} }); store.user = null; userOpen = false; resetJobs(); await refreshJobs(); emit('user'); } }, icon('log-out'), 'Sair')) : null)
         : h('div', { class: 'row', style: 'gap:6px' },
           h('button', { class: 'icon-btn', 'aria-label': currentTheme() === 'dark' ? 'Tema claro' : 'Tema escuro', onclick: () => { setTheme(currentTheme() === 'dark' ? 'light' : 'dark'); drawRight(); } }, icon(currentTheme() === 'dark' ? 'sun' : 'moon')),
-          h('button', { class: 'btn sm', onclick: () => openAuth() }, icon('user'), h('span', { class: 'btn-label' }, 'Entrar'))));
+          h('button', { class: 'btn sm', 'aria-label': 'Entrar', onclick: () => openAuth() }, icon('user'), h('span', { class: 'btn-label' }, 'Entrar'))));
   }
-  const offs = [on('jobs', drawRight), on('user', () => { drawRight(); }), on('route', () => { toolsOpen = false; userOpen = false; drawNav(); drawRight(); })];
+  // Progress ticks arrive many times a second: only redraw when the number of active downloads changes.
+  let lastActive = -1; const onJobs = () => { const n = [...store.jobs.values()].filter(isActive).length; if (n !== lastActive) { lastActive = n; drawRight(); } };
+  const offs = [on('jobs', onJobs), on('user', () => { drawRight(); }), on('route', () => { toolsOpen = false; userOpen = false; drawNav(); drawRight(); })];
   const outside = (e) => { if ((toolsOpen || userOpen) && !e.target.closest('.menu')) { toolsOpen = false; userOpen = false; drawNav(); drawRight(); } };
   const esc = (e) => { if (e.key === 'Escape' && (toolsOpen || userOpen || nav.classList.contains('open'))) { toolsOpen = false; userOpen = false; nav.classList.remove('open'); burger.setAttribute('aria-expanded', 'false'); drawNav(); drawRight(); } };
   document.addEventListener('click', outside); document.addEventListener('keydown', esc);

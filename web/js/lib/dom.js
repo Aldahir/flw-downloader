@@ -14,7 +14,7 @@ export const h = (tag, props = {}, ...kids) => {
 // Interface glyph (Lucide, local file) painted in the text colour via CSS mask.
 export const icon = (name, cls = '') => { const s = h('span', { class: `ic ${cls}`.trim(), 'aria-hidden': 'true' }); s.style.setProperty('--i', `url(/assets/icons/ui-${name}.svg)`); return s; };
 // Real brand logo in its own colours (local file).
-export const brand = (id, label = '', cls = 'brand-ic') => h('img', { class: cls, src: `/assets/icons/${id}.svg`, alt: label, width: 28, height: 28, loading: 'lazy' });
+export const brand = (id, label = '', cls = 'brand-ic') => h('img', { class: cls, src: `/assets/icons/${id}.svg`, alt: label, width: 28, height: 28, loading: 'lazy', decoding: 'async' });
 export const clear = (el) => { el.replaceChildren(); return el; };
 // replaceChildren() would print the word "null" for empty slots; this skips them.
 export const fill = (el, ...kids) => { el.replaceChildren(...kids.flat(Infinity).filter((k) => k != null && k !== false)); return el; };

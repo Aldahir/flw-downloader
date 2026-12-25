@@ -26,3 +26,12 @@ export function groupWords(words, maxWords = 4, gap = 0.8) {
   flush();
   return chunks;
 }
+
+// Cues -> SRT / WebVTT text (used when the user edits a transcription).
+const stamp = (sec, sep) => {
+  const ms = Math.max(0, Math.round(Number(sec) * 1000));
+  const p = (n, w = 2) => String(n).padStart(w, '0');
+  return `${p(Math.floor(ms / 3600000))}:${p(Math.floor(ms / 60000) % 60)}:${p(Math.floor(ms / 1000) % 60)}${sep}${p(ms % 1000, 3)}`;
+};
+export const toSrt = (cues) => cues.map((c, i) => `${i + 1}\n${stamp(c.start, ',')} --> ${stamp(c.end, ',')}\n${c.text}\n`).join('\n');
+export const toVtt = (cues) => `WEBVTT\n\n${cues.map((c) => `${stamp(c.start, '.')} --> ${stamp(c.end, '.')}\n${c.text}\n`).join('\n')}`;
