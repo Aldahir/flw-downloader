@@ -78,6 +78,9 @@ class PlatformBridge {
   void open(String link) {
     final uri = Uri.tryParse(link);
     if (uri == null || uri.scheme != 'flwdownloader') return;
+    // O vídeo aberto já retoma sozinho quando a app volta.
+    final video = NowPlayingVideoView.openItemId;
+    if (uri.host == 'player' && video != null) return;
     final navigator = navigatorKey.currentState;
     if (!_ready ||
         navigator == null ||
@@ -98,7 +101,9 @@ class PlatformBridge {
         final item = PlayerService.instance.current;
         if (item == null) return tab(2);
         navigator.popUntil((route) => route.isFirst);
-        push(NowPlayingAudioView(item: item));
+        push(PlayerService.instance.showsVideo
+            ? NowPlayingVideoView(item: item)
+            : NowPlayingAudioView(item: item));
       case 'download':
         final id = uri.pathSegments.firstOrNull;
         final item = AppSettingsController.instance.downloads
@@ -129,6 +134,9 @@ class PlatformBridge {
   Future<void> setOverlay(bool enabled) => _call<void>('setOverlay', enabled);
 
   Future<void> openOverlaySettings() => _call<void>('openOverlaySettings');
+
+  /// Impede o ecrã de se apagar enquanto um vídeo toca.
+  Future<void> keepScreenOn(bool on) => _call<void>('keepScreenOn', on);
 
   Future<bool> enterPip(Size video) async =>
       await _call<bool>('enterPip', {

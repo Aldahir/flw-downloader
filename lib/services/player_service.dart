@@ -43,6 +43,10 @@ class PlayerService extends ChangeNotifier {
     return i == null || i >= _queue.length ? null : _queue[i];
   }
 
+  /// Um vídeo sozinho no leitor volta a abrir-se como vídeo.
+  bool get showsVideo =>
+      _queue.length == 1 && current != null && !current!.type.isAudio;
+
   bool get isPlaying =>
       player.playing && player.processingState != ProcessingState.completed;
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../services/player_service.dart';
 import '../theme/app_tokens.dart';
 import '../views/now_playing_audio_view.dart';
+import '../views/now_playing_video_view.dart';
 
 /// Barra com o que está a tocar; toca-lhe para abrir o leitor.
 class MiniPlayer extends StatelessWidget {
@@ -19,7 +20,9 @@ class MiniPlayer extends StatelessWidget {
           color: AppColors.dark,
           child: InkWell(
             onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => NowPlayingAudioView(item: item))),
+                builder: (_) => service.showsVideo
+                    ? NowPlayingVideoView(item: item)
+                    : NowPlayingAudioView(item: item))),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
