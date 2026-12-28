@@ -324,7 +324,12 @@ class _HomeViewState extends State<HomeView> {
                             isSaved: controller.isSavedForLater(item.id),
                             onTap: () {
                               final Widget player = item.type.isAudio
-                                  ? NowPlayingAudioView(item: item)
+                                  ? NowPlayingAudioView(
+                                      item: item,
+                                      queue: AppSettingsController
+                                          .instance.downloads
+                                          .where((e) => e.type.isAudio)
+                                          .toList())
                                   : NowPlayingVideoView(item: item);
                               Navigator.of(context).push(
                                 MaterialPageRoute(builder: (_) => player),

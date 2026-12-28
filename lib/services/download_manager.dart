@@ -2,6 +2,7 @@ import 'dart:async';
 import '../controllers/app_settings_controller.dart';
 import '../models/media_models.dart';
 import 'api_service.dart';
+import 'platform_bridge.dart';
 
 /// Acompanha os downloads em segundo plano, qualquer que seja o ecrã aberto:
 /// consulta o progresso no servidor, guarda o ficheiro no telemóvel e
@@ -118,6 +119,7 @@ class DownloadManager {
     );
     final jobId = res.jobId;
     if (!res.ok || jobId == null) return (jobId: null, message: res.message);
+    unawaited(PlatformBridge.instance.requestNotifications());
 
     await _settings.addActiveTask(
       DownloadTask(
@@ -309,8 +311,14 @@ class DownloadManager {
     }
   }
 
-  Future<void> _fail(DownloadTask task, String message) =>
-      _settings.updateActiveTask(
+  Future<void> _fail(DownloadTask task, String message) {
+    unawaited(PlatformBridge.instance.notify(
+      key: task.id,
+      title: 'O download falhou',
+      text: task.title,
+      link: 'flwdownloader://progress',
+    ));
+    return _settings.updateActiveTask(
         task.copyWith(
           converting: false,
           status: DownloadStatus.failed,
@@ -318,6 +326,7 @@ class DownloadManager {
           etaLabel: '',
         ),
       );
+  }
 
   static String _speed(double bytesPerSecond) =>
       bytesPerSecond >= 1024 * 1024
@@ -395,6 +404,12 @@ class DownloadManager {
           createdAtIso: DateTime.now().toIso8601String(),
         ),
       );
+      unawaited(PlatformBridge.instance.notify(
+        key: task.id,
+        title: 'Download concluído',
+        text: task.title,
+        link: 'flwdownloader://download/${task.id}',
+      ));
       // Só depois de guardado: se a transferência falhar, o ficheiro fica.
       unawaited(ApiService.instance.releaseFile(task.id));
     } finally {

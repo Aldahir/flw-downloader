@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import '../controllers/app_settings_controller.dart';
+import '../services/platform_bridge.dart';
 import '../widgets/bottom_nav_bar.dart';
 import '../widgets/local_components_sheet.dart';
+import '../widgets/mini_player.dart';
 import 'downloads_view.dart';
 import 'home_view.dart';
 import 'progress_view.dart';
@@ -21,6 +23,10 @@ class _MainShellViewState extends State<MainShellView> {
   @override
   void initState() {
     super.initState();
+    PlatformBridge.instance.tabRequest.addListener(_onTabRequest);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) PlatformBridge.instance.ready = true;
+    });
     // Primeira utilização: só abre com o ecrã principal à frente de tudo.
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await Future<void>.delayed(const Duration(milliseconds: 800));
@@ -31,6 +37,18 @@ class _MainShellViewState extends State<MainShellView> {
         await settings.markLocalComponentsPromptSeen();
       }
     });
+  }
+
+  void _onTabRequest() {
+    final tab = PlatformBridge.instance.tabRequest.value;
+    if (tab != null && mounted) _selectTab(tab);
+  }
+
+  @override
+  void dispose() {
+    PlatformBridge.instance.tabRequest.removeListener(_onTabRequest);
+    PlatformBridge.instance.ready = false;
+    super.dispose();
   }
 
   void _selectTab(int index) {
@@ -49,9 +67,15 @@ class _MainShellViewState extends State<MainShellView> {
           const SettingsView(),
         ],
       ),
-      bottomNavigationBar: VidSnapBottomNavBar(
-        currentIndex: _currentIndex,
-        onTap: _selectTab,
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const MiniPlayer(),
+          VidSnapBottomNavBar(
+            currentIndex: _currentIndex,
+            onTap: _selectTab,
+          ),
+        ],
       ),
     );
   }

@@ -6,6 +6,9 @@ import 'package:video_player/video_player.dart';
 import '../models/media_models.dart';
 import '../services/api_service.dart';
 import '../services/download_manager.dart';
+import '../services/platform_bridge.dart';
+import '../services/player_service.dart';
+import '../controllers/app_settings_controller.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/app_header.dart';
 import '../widgets/platform_badge.dart';
@@ -26,7 +29,8 @@ class NowPlayingVideoView extends StatefulWidget {
   State<NowPlayingVideoView> createState() => _NowPlayingVideoViewState();
 }
 
-class _NowPlayingVideoViewState extends State<NowPlayingVideoView> {
+class _NowPlayingVideoViewState extends State<NowPlayingVideoView>
+    with WidgetsBindingObserver {
   VideoPlayerController? _controller;
   bool _initializing = true;
   bool _isLocal = false;
@@ -35,6 +39,9 @@ class _NowPlayingVideoViewState extends State<NowPlayingVideoView> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    // Um vídeo aberto substitui o que estiver a tocar.
+    PlayerService.instance.player.pause();
     _initPlayer();
   }
 
@@ -87,8 +94,26 @@ class _NowPlayingVideoViewState extends State<NowPlayingVideoView> {
     if (mounted) setState(() {});
   }
 
+  /// Passa o som para o leitor da app, na mesma posição.
+  void _continueInBackground() {
+    final c = _controller;
+    if (c == null || !c.value.isInitialized || !c.value.isPlaying) return;
+    final position = c.value.position;
+    c.pause();
+    PlayerService.instance.playQueue([widget.item], position: position);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) _continueInBackground();
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    if (AppSettingsController.instance.isDownloaded(widget.item.id)) {
+      _continueInBackground();
+    }
     _controller?.removeListener(_onPlayerUpdate);
     _controller?.dispose();
     super.dispose();
@@ -187,12 +212,22 @@ class _NowPlayingVideoViewState extends State<NowPlayingVideoView> {
     final maxMs = total.inMilliseconds > 0 ? total.inMilliseconds : 1;
     final sliderValue = (position.inMilliseconds / maxMs).clamp(0.0, 1.0);
 
-    return Scaffold(
+    final page = Scaffold(
       backgroundColor: AppColors.bgOf(context),
       body: SafeArea(
         child: Column(
           children: [
-            const VidSnapAppBar(title: 'A reproduzir'),
+            VidSnapAppBar(
+              title: 'A reproduzir',
+              trailing: initialized && PlatformBridge.instance.supported
+                  ? CircleIconButton(
+                      icon: Icons.picture_in_picture_alt_rounded,
+                      tooltip: 'Janela flutuante',
+                      onTap: () =>
+                          PlatformBridge.instance.enterPip(c.value.size),
+                    )
+                  : null,
+            ),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(
@@ -424,6 +459,20 @@ class _NowPlayingVideoViewState extends State<NowPlayingVideoView> {
           ],
         ),
       ),
+    );
+    return ValueListenableBuilder<bool>(
+      valueListenable: PlatformBridge.instance.inPip,
+      builder: (context, pip, _) => pip && initialized
+          ? ColoredBox(
+              color: Colors.black,
+              child: Center(
+                child: AspectRatio(
+                  aspectRatio: c.value.aspectRatio,
+                  child: VideoPlayer(c),
+                ),
+              ),
+            )
+          : page,
     );
   }
 }

@@ -11,6 +11,7 @@ import '../widgets/media_item_card.dart';
 import '../widgets/segmented_tabs.dart';
 import 'now_playing_audio_view.dart';
 import 'now_playing_video_view.dart';
+import 'playlists_view.dart';
 
 /// Downloads library screen with filter tabs, search toggle, storage bar, and long-press actions.
 class DownloadsView extends StatefulWidget {
@@ -38,8 +39,11 @@ class _DownloadsViewState extends State<DownloadsView> {
   }
 
   void _openPlayer(MediaItem item) {
+    final audio = _filterItems(AppSettingsController.instance.downloads)
+        .where((e) => e.type.isAudio)
+        .toList();
     final Widget destination = item.type.isAudio
-        ? NowPlayingAudioView(item: item)
+        ? NowPlayingAudioView(item: item, queue: audio)
         : NowPlayingVideoView(item: item);
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => destination),
@@ -91,6 +95,17 @@ class _DownloadsViewState extends State<DownloadsView> {
                               if (!_showSearch) _searchQuery = '';
                             });
                           },
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        CircleIconButton(
+                          icon: Icons.queue_music_rounded,
+                          tooltip: 'Playlists',
+                          backgroundColor: AppColors.surfaceOf(context),
+                          iconColor: AppColors.textOf(context),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                                builder: (_) => const PlaylistsView()),
+                          ),
                         ),
                         const SizedBox(width: AppSpacing.sm),
                         const AccountIconButton(),

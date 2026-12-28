@@ -3,18 +3,24 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'controllers/app_settings_controller.dart';
 import 'l10n/app_strings.dart';
 import 'services/download_manager.dart';
+import 'services/player_service.dart';
+import 'services/platform_bridge.dart';
+import 'services/playlist_store.dart';
 import 'theme/app_tokens.dart';
 import 'views/splash_view.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await PlayerService.init();
   await AppSettingsController.instance.load();
+  PlaylistStore.instance;
   _returnToRootOnSessionChange();
   DownloadManager.instance.init();
+  PlatformBridge.instance.init();
   runApp(const FlowDownloaderApp());
 }
 
-final _navigatorKey = GlobalKey<NavigatorState>();
+final _navigatorKey = PlatformBridge.instance.navigatorKey;
 
 /// Ao entrar ou sair da conta, fecha os ecrãs abertos por cima do principal.
 void _returnToRootOnSessionChange() {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../controllers/app_settings_controller.dart';
 import '../l10n/app_strings.dart';
+import '../services/platform_bridge.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/local_components_sheet.dart';
 import 'api_docs_view.dart';
@@ -307,6 +308,43 @@ class _SettingsViewState extends State<SettingsView> {
                   ],
                 ),
                 const SizedBox(height: AppSpacing.lg),
+
+                if (PlatformBridge.instance.supported) ...[
+                  _SettingCard(
+                    children: [
+                      ListTile(
+                        leading: Icon(Icons.widgets_outlined,
+                            color: AppColors.accentTextOf(context)),
+                        title: const Text('Adicionar widget ao ecrã inicial',
+                            style: TextStyle(
+                                fontSize: 13.5, fontWeight: FontWeight.w600)),
+                        onTap: () async {
+                          final messenger = ScaffoldMessenger.of(context);
+                          if (!await PlatformBridge.instance.pinWidget()) {
+                            messenger.showSnackBar(const SnackBar(
+                                content: Text(
+                                    'Mantém o dedo no ecrã inicial, abre Widgets e escolhe FLW Downloader.')));
+                          }
+                        },
+                      ),
+                      Divider(height: 1, color: AppColors.borderOf(context)),
+                      ListTile(
+                        leading: Icon(Icons.picture_in_picture_alt_rounded,
+                            color: AppColors.accentTextOf(context)),
+                        title: const Text('Leitor sobre outras aplicações',
+                            style: TextStyle(
+                                fontSize: 13.5, fontWeight: FontWeight.w600)),
+                        subtitle: Text('Ligar ou desligar',
+                            style: TextStyle(
+                                fontSize: 11.5,
+                                color: AppColors.mutedOf(context))),
+                        onTap: () =>
+                            PlatformBridge.instance.toggleOverlay(context),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                ],
 
                 // Preferences
                 _SettingCard(

@@ -47,3 +47,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // PlayerState usa o MediaButtonReceiver do leitor, que estende o desta biblioteca.
+    implementation("androidx.media:media:1.7.0")
+}
