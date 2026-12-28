@@ -216,8 +216,10 @@ class _NowPlayingVideoViewState extends State<NowPlayingVideoView>
     NowPlayingVideoView.openItemId = null;
     WidgetsBinding.instance.removeObserver(this);
     _hideTimer?.cancel();
-    if (AppSettingsController.instance.isDownloaded(_item.id)) _toAudio();
+    // Primeiro deixa de ouvir o vídeo: pausá-lo aqui chamaria setState num
+    // ecrã que já está a ser destruído.
     _controller?.removeListener(_onTick);
+    if (AppSettingsController.instance.isDownloaded(_item.id)) _toAudio();
     _controller?.dispose();
     PlatformBridge.instance.keepScreenOn(false);
     SystemChrome.setPreferredOrientations(const []);

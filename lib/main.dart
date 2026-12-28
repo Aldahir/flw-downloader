@@ -7,6 +7,7 @@ import 'services/player_service.dart';
 import 'services/platform_bridge.dart';
 import 'services/playlist_store.dart';
 import 'theme/app_tokens.dart';
+import 'views/auth_gate_view.dart';
 import 'views/splash_view.dart';
 
 Future<void> main() async {
@@ -14,7 +15,7 @@ Future<void> main() async {
   await PlayerService.init();
   await AppSettingsController.instance.load();
   PlaylistStore.instance;
-  _returnToRootOnSessionChange();
+  returnToRootOnSessionChange();
   DownloadManager.instance.init();
   PlatformBridge.instance.init();
   runApp(const FlowDownloaderApp());
@@ -22,14 +23,17 @@ Future<void> main() async {
 
 final _navigatorKey = PlatformBridge.instance.navigatorKey;
 
-/// Ao entrar ou sair da conta, fecha os ecrãs abertos por cima do principal.
-void _returnToRootOnSessionChange() {
+/// Ao entrar ou sair da conta, deita fora todos os ecrãs anteriores.
+void returnToRootOnSessionChange() {
   final controller = AppSettingsController.instance;
   var authenticated = controller.isAuthenticated;
   controller.addListener(() {
     if (controller.isAuthenticated == authenticated) return;
     authenticated = controller.isAuthenticated;
-    _navigatorKey.currentState?.popUntil((route) => route.isFirst);
+    _navigatorKey.currentState?.pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const AuthGateView()),
+      (route) => false,
+    );
   });
 }
 

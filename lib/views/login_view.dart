@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../controllers/app_settings_controller.dart';
 import '../l10n/app_strings.dart';
@@ -233,7 +234,7 @@ class _LoginViewState extends State<LoginView> {
                         ),
                       ),
                       const SizedBox(height: AppSpacing.xs),
-                      Center(
+                      if (kDebugMode) Center(
                         child: TextButton.icon(
                           onPressed: _editServerUrl,
                           icon: Icon(

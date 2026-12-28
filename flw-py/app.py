@@ -36,6 +36,7 @@ import qrcode.image.svg
 import yt_dlp
 from yt_dlp.utils import DownloadError
 
+import adminpanel
 import billing
 import mailer
 import workers
@@ -49,7 +50,10 @@ BASE_DIR = Path(__file__).resolve().parent
 DOWNLOAD_DIR = Path(os.getenv("DOWNLOAD_DIR", BASE_DIR / "downloads"))
 DOWNLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
-JWT_SECRET = os.getenv("JWT_SECRET_KEY", "dev-secret-change-in-production")
+JWT_SECRET = os.getenv("JWT_SECRET_KEY", "")
+# Com um segredo conhecido ou curto, qualquer pessoa conseguia fabricar sessões.
+if len(JWT_SECRET) < 16 or JWT_SECRET == "dev-secret-change-in-production":
+    raise RuntimeError("Define JWT_SECRET_KEY no .env com pelo menos 16 caracteres aleatórios.")
 JWT_ALGORITHM = "HS256"
 TOKEN_TTL_DAYS = 365  # Chave válida por 1 ano
 
@@ -586,6 +590,14 @@ def init_db_and_demo_user():
                 )
             """)
             cur.execute("""
+                CREATE TABLE IF NOT EXISTS register_attempts (
+                    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+                    ip_hash CHAR(64) NOT NULL,
+                    at_ms BIGINT NOT NULL,
+                    INDEX (ip_hash, at_ms)
+                )
+            """)
+            cur.execute("""
                 CREATE TABLE IF NOT EXISTS mail_log (
                     id BIGINT AUTO_INCREMENT PRIMARY KEY,
                     to_email VARCHAR(200) NOT NULL,
@@ -844,6 +856,43 @@ def _runs(program, flag):
         return False
 
 
+# Tamanho máximo de um pedido (a foto vai até 2 MB e o comprovativo até 5 MB).
+# Só a conversão recebe ficheiros grandes.
+MAX_BODY_BYTES = 8 * 1024 * 1024
+
+
+@app.before_request
+def limit_body_size():
+    limit = MAX_CONVERT_BYTES if request.path == "/api/convert/mp3" else MAX_BODY_BYTES
+    request.max_content_length = limit
+    if (request.content_length or 0) > limit:
+        return too_big(None)
+    return None
+
+
+@app.errorhandler(413)
+def too_big(_error):
+    return jsonify({"error": "O ficheiro ou pedido é demasiado grande.", "code": 413}), 413
+
+
+# Campos que têm de ser texto: um número ou uma lista aqui rebentava com um erro 500.
+TEXT_FIELDS = {"url", "email", "password", "name", "label", "kind", "subject", "message", "code", "token",
+               "channel", "mode", "format_id", "format", "plan", "job_id", "current_password", "new_password"}
+
+
+@app.before_request
+def reject_malformed_json():
+    if not request.path.startswith("/api/") or not request.is_json:
+        return None
+    data = request.get_json(silent=True)
+    if data is None:
+        return None
+    if not isinstance(data, dict) or any(
+            key in TEXT_FIELDS and value is not None and not isinstance(value, str) for key, value in data.items()):
+        return jsonify({"error": "Pedido mal formado."}), 400
+    return None
+
+
 @app.route("/api/health", methods=["GET"])
 def api_health():
     db_ok = False
@@ -872,6 +921,28 @@ def api_health():
 
 
 # --- Autenticação e Chaves de API (1 ano) ---
+# Alto de propósito: nas redes móveis muitas pessoas partilham o mesmo endereço.
+REGISTER_MAX_PER_HOUR = int(os.getenv("REGISTER_MAX_PER_HOUR") or 10)
+
+
+def register_allowed():
+    """Conta a tentativa na base (vale para todos os processos) e diz se ainda cabe no limite."""
+    ip = hmac.new(JWT_SECRET.encode(), f"register:{request.remote_addr}".encode(), hashlib.sha256).hexdigest()
+    since = int(time.time() * 1000) - 3_600_000
+    try:
+        _db_run("DELETE FROM register_attempts WHERE at_ms < %s", (since,))
+        _db_run("INSERT INTO register_attempts (ip_hash, at_ms) VALUES (%s, %s)", (ip, since + 3_600_000))
+        count = _db_run("SELECT COUNT(*) AS n FROM register_attempts WHERE ip_hash = %s", (ip,), "one")["n"]
+        if count <= REGISTER_MAX_PER_HOUR:
+            return True
+        # A tentativa recusada não prolonga o bloqueio.
+        _db_run("DELETE FROM register_attempts WHERE ip_hash = %s ORDER BY id DESC LIMIT 1", (ip,))
+        return False
+    except pymysql.err.MySQLError:
+        app.logger.exception("Limite de registo indisponível")
+        return True  # sem a tabela, registar continua a funcionar
+
+
 @app.route("/api/auth/register", methods=["POST"])
 def api_register():
     data = request.get_json(silent=True) or {}
@@ -881,6 +952,8 @@ def api_register():
 
     if not name or not email or "@" not in email or not 8 <= len(password) <= 200:
         return jsonify({"error": "Informe nome, email válido e password com pelo menos 8 caracteres."}), 400
+    if not register_allowed():
+        return jsonify({"error": "Demasiadas contas criadas a partir desta rede. Tenta daqui a uma hora."}), 429
 
     conn = get_db()
     try:
@@ -1070,6 +1143,16 @@ def api_set_avatar():
     return jsonify({"message": "Foto atualizada."})
 
 
+@app.route("/api/auth/me/avatar", methods=["DELETE"])
+@require_jwt
+def api_delete_avatar():
+    path = _avatar_file(g.current_user["id"])
+    if path:
+        path.unlink(missing_ok=True)
+        _db_run("UPDATE users SET app_avatar = NULL WHERE app_id = %s", (g.current_user["id"],))
+    return jsonify({"message": "Foto removida."})
+
+
 @app.route("/api/auth/me", methods=["GET"])
 @require_jwt
 def api_me():
@@ -1088,6 +1171,9 @@ def api_update_me():
     if _db_run("SELECT app_id FROM users WHERE email = %s AND app_id <> %s", (email, uid), "one"):
         return jsonify({"error": "Já existe uma conta com este email."}), 409
     before = _db_run("SELECT name, email FROM users WHERE app_id = %s", (uid,), "one")
+    # Quem tem o email controla a conta (recebe o código de reposição): mudá-lo pede a palavra-passe.
+    if email != before["email"].lower() and not _password_matches(data.get("password") or ""):
+        return jsonify({"error": "Para mudar o email, escreve a tua palavra-passe atual."}), 400
     _db_run("UPDATE users SET name = %s, email = %s WHERE app_id = %s", (name[:60], email[:160], uid))
     changes = [label for label, old, new in (("Nome", before["name"], name[:60]),
                                              ("Email", before["email"], email[:160])) if old != new]
@@ -1256,6 +1342,7 @@ def api_delete_me():
         if job["status"] in ACTIVE_STATUSES:
             cancelled_jobs.add(job["id"])
         delete_job(job["id"])
+    billing.forget(_db_run, _db_run("SELECT id FROM users WHERE app_id = %s", (uid,), "one")["id"])
     _db_run("DELETE FROM users WHERE app_id = %s", (uid,))
     mailer.send(_db_run, g.current_user["email"], "account_deleted")
     return jsonify({"message": "Conta eliminada."})
@@ -1916,6 +2003,17 @@ def reset_password_command(email, password):
 
 
 billing.register(app, require_jwt, _db_run, storage_used)
+
+
+def _server_health():
+    try:
+        free = f"{shutil.disk_usage(DOWNLOAD_DIR).free / 1024 ** 3:.1f} GB"
+    except OSError:
+        free = "?"
+    return [("Versão do yt-dlp", yt_dlp.version.__version__), ("Espaço livre no disco", free)]
+
+
+adminpanel.register(app, _db_run, JWT_SECRET, _server_health)
 
 # Inicializa tabelas + utilizador demo no arranque (não derruba o app se DB estiver offline)
 if not IN_WORKER:

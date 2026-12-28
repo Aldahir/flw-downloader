@@ -44,7 +44,7 @@ class AuthGateView extends StatelessWidget {
                   const Center(child: FlwWordmark(fontSize: 24)),
                   const SizedBox(height: AppSpacing.sm),
                   Text(
-                    'Inicia sessão ou cria uma conta para pesquisar, descarregar e sincronizar os teus ficheiros com a API.',
+                    'Inicia sessão ou cria uma conta para descarregar vídeos e músicas e usar códigos QR.',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           color: AppColors.mutedOf(context),

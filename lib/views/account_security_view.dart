@@ -29,7 +29,6 @@ class _AccountSecurityViewState extends State<AccountSecurityView> {
   final _newPassController = TextEditingController();
   final _confirmPassController = TextEditingController();
   bool _obscurePass = true;
-  bool _obscureApiKey = true;
 
   @override
   void initState() {
@@ -59,12 +58,45 @@ class _AccountSecurityViewState extends State<AccountSecurityView> {
     if (!_profileKey.currentState!.validate()) return;
     final name = _nameController.text.trim();
     final email = _emailController.text.trim().toLowerCase();
-    final res = await ApiService.instance.updateMe(name: name, email: email);
+    String? password;
+    if (email != AppSettingsController.instance.userEmail.toLowerCase()) {
+      password = await _askPassword();
+      if (password == null || !mounted) return;
+    }
+    final res = await ApiService.instance
+        .updateMe(name: name, email: email, password: password);
     if (res.ok) {
       await AppSettingsController.instance
           .updateProfile(name: name, email: email);
     }
     if (mounted) _notify(res.message);
+  }
+
+  /// Mudar o email pede a palavra-passe; `null` se o utilizador desistir.
+  Future<String?> _askPassword() {
+    var password = '';
+    return showDialog<String>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Confirma que és tu'),
+        content: TextField(
+          autofocus: true,
+          obscureText: true,
+          decoration:
+              const InputDecoration(labelText: 'Palavra-passe atual'),
+          onChanged: (v) => password = v,
+          onSubmitted: (v) => Navigator.pop(dialog, v),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(dialog),
+              child: const Text('Cancelar')),
+          FilledButton(
+              onPressed: () => Navigator.pop(dialog, password),
+              child: const Text('Confirmar')),
+        ],
+      ),
+    );
   }
 
   Future<void> _changePassword() async {
@@ -258,69 +290,6 @@ class _AccountSecurityViewState extends State<AccountSecurityView> {
                     title: 'Segurança e privacidade',
                     child: Column(
                       children: [
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: Icon(
-                            Icons.vpn_key_outlined,
-                            color: AppColors.accentTextOf(context),
-                          ),
-                          title: const Text(
-                            'Chave de API (JWT)',
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          subtitle: Text(
-                            AppSettingsController.instance.hasApiKey
-                                ? (_obscureApiKey
-                                    ? 'Guardada · ••••••••••••••••'
-                                    : AppSettingsController.instance.apiKey)
-                                : 'Sem chave guardada — faz login para gerar',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: AppColors.mutedOf(context),
-                            ),
-                          ),
-                          trailing: AppSettingsController.instance.hasApiKey
-                              ? IconButton(
-                                  onPressed: () => setState(
-                                    () => _obscureApiKey = !_obscureApiKey,
-                                  ),
-                                  icon: Icon(
-                                    _obscureApiKey
-                                        ? Icons.visibility_outlined
-                                        : Icons.visibility_off_outlined,
-                                    size: 20,
-                                  ),
-                                )
-                              : null,
-                        ),
-                        Divider(height: 1, color: AppColors.borderOf(context)),
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: Icon(
-                            Icons.devices_rounded,
-                            color: AppColors.accentTextOf(context),
-                          ),
-                          title: const Text(
-                            'Sessões ativas',
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          subtitle: Text(
-                            'Este aparelho · chave válida por 1 ano',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: AppColors.mutedOf(context),
-                            ),
-                          ),
-                        ),
-                        Divider(height: 1, color: AppColors.borderOf(context)),
                         ListTile(
                           contentPadding: EdgeInsets.zero,
                           leading: Icon(

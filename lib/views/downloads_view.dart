@@ -168,7 +168,7 @@ class _DownloadsViewState extends State<DownloadsView> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            'Armazenamento registado',
+                            'Os teus ficheiros',
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
@@ -183,29 +183,6 @@ class _DownloadsViewState extends State<DownloadsView> {
                                     ),
                           ),
                         ],
-                      ),
-                      const SizedBox(height: 10),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(AppRadius.pill),
-                        child: SizedBox(
-                          height: 6,
-                          child: Stack(
-                            children: [
-                              Container(
-                                color: AppColors.surfaceMutedOf(context),
-                              ),
-                              FractionallySizedBox(
-                                widthFactor: (controller.totalStorageMb / 1024)
-                                    .clamp(0.0, 1.0),
-                                child: Container(
-                                  decoration: const BoxDecoration(
-                                    gradient: AppColors.brandGradient,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
                       ),
                     ],
                   ),

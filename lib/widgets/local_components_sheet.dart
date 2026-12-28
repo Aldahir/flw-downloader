@@ -94,7 +94,7 @@ class _LocalComponentsSheetState extends State<_LocalComponentsSheet> {
         _ffmpegProgress = ready ? 1.0 : 0.0;
         if (!ready) {
           _errorMessage =
-              'FFmpeg nativo não disponível neste build. Corre flutter pub get && flutter run.';
+              'A conversão de áudio não está disponível neste telemóvel.';
         }
       });
     }

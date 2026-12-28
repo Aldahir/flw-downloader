@@ -21,13 +21,13 @@ PLANS = [
         "5 downloads por dia", "1 desses downloads acima de 720p", "1 GB de armazenamento",
         "Ficheiros disponíveis durante 60 minutos"]},
     {"id": "pro_base", "label": "Pro Base", "price": 4000, "popular": False, "benefits": [
-        "Downloads sem limite diário, na qualidade máxima", "Transcrição e legendas",
+        "Downloads sem limite diário, na qualidade máxima", "Playlists completas",
         "5 GB de armazenamento", "Ficheiros disponíveis durante 30 dias", "Fila prioritária"]},
     {"id": "pro_plus", "label": "Pro Plus", "price": 7000, "popular": True, "benefits": [
-        "Downloads sem limite diário, na qualidade máxima", "Transcrição e legendas",
+        "Downloads sem limite diário, na qualidade máxima", "Playlists completas",
         "15 GB de armazenamento", "Ficheiros disponíveis durante 30 dias", "Fila prioritária"]},
     {"id": "pro_max", "label": "Pro Max", "price": 10000, "popular": False, "benefits": [
-        "Downloads sem limite diário, na qualidade máxima", "Transcrição e legendas",
+        "Downloads sem limite diário, na qualidade máxima", "Playlists completas",
         "30 GB de armazenamento", "Ficheiros disponíveis durante 60 dias", "Fila prioritária"]},
 ]
 BY_ID = {p["id"]: p for p in PLANS}
@@ -186,6 +186,40 @@ def ensure_tables(cur):
     """)
 
 
+def activate(db_run, user_id, plan):
+    """Ativa um plano por 30 dias. `user_id` é o `users.id` (partilhado com a web)."""
+    db_run("INSERT INTO subscriptions (user_id, plan, renews_at) "
+           "VALUES (%s, %s, UTC_TIMESTAMP(3) + INTERVAL 30 DAY)", (user_id, plan))
+
+
+def forget(db_run, user_id):
+    """Ao apagar a conta: saem os comprovativos e os pedidos por tratar.
+    Os pagamentos já decididos ficam como registo, sem ficheiro nem ligação a uma pessoa."""
+    for row in db_run("SELECT proof_url FROM payment_requests WHERE user_id = %s AND proof_url IS NOT NULL",
+                      (user_id,), "all"):
+        (PROOFS_DIR / Path(row["proof_url"]).name).unlink(missing_ok=True)
+    db_run("DELETE FROM payment_requests WHERE user_id = %s AND status = 'pending'", (user_id,))
+    db_run("UPDATE payment_requests SET proof_url = NULL WHERE user_id = %s", (user_id,))
+
+
+def review(db_run, reference, approved, note="", wait=False):
+    """Aprova ou recusa um pedido pendente. Devolve False se já não estiver pendente."""
+    row = db_run("SELECT p.*, u.email FROM payment_requests p JOIN users u ON u.id = p.user_id "
+                 "WHERE p.reference = %s AND p.status = 'pending'", (reference,), "one")
+    # A condição no UPDATE impede que dois cliques ativem o plano duas vezes.
+    if not row or not db_run(
+            "UPDATE payment_requests SET status = %s, note = %s, reviewed_at = UTC_TIMESTAMP(3) "
+            "WHERE id = %s AND status = 'pending'",
+            ("approved" if approved else "rejected", note[:255], row["id"])):
+        return False
+    if approved:
+        activate(db_run, row["user_id"], row["item_id"])
+    label = BY_ID.get(row["item_id"], {}).get("label", row["item_id"])
+    mailer.send(db_run, row["email"], "payment_approved" if approved else "payment_rejected",
+                {"label": label, "note": note}, wait=wait)
+    return True
+
+
 def register(app, require_jwt, db_run, storage_used):
     def web_id():
         uid = g.current_user["id"]
@@ -261,13 +295,6 @@ def register(app, require_jwt, db_run, storage_used):
         db_run("UPDATE payment_requests SET proof_url = %s WHERE id = %s", (name, row["id"]))
         return jsonify({"message": "Comprovativo enviado."})
 
-    def pending(reference):
-        row = db_run("SELECT p.*, u.email FROM payment_requests p JOIN users u ON u.id = p.user_id "
-                     "WHERE p.reference = %s AND p.status = 'pending'", (reference,), "one")
-        if not row:
-            raise click.ClickException("Não há pedido pendente com essa referência.")
-        return row
-
     @app.cli.command("payments")
     def payments_command():
         """Lista os pedidos de pagamento à espera."""
@@ -276,22 +303,12 @@ def register(app, require_jwt, db_run, storage_used):
             click.echo(f"{r['reference']}  {r['item_id']}  {r['amount_kz']} Kz  {r['email']}  "
                        f"comprovativo: {PROOFS_DIR / r['proof_url'] if r['proof_url'] else 'não enviado'}")
 
-    def review(reference, approved, note=""):
-        row = pending(reference)
-        label = BY_ID.get(row["item_id"], {}).get("label", row["item_id"])
-        db_run("UPDATE payment_requests SET status = %s, note = %s, reviewed_at = UTC_TIMESTAMP(3) WHERE id = %s",
-               ("approved" if approved else "rejected", note[:255], row["id"]))
-        if approved:
-            db_run("INSERT INTO subscriptions (user_id, plan, renews_at) "
-                   "VALUES (%s, %s, UTC_TIMESTAMP(3) + INTERVAL 30 DAY)", (row["user_id"], row["item_id"]))
-        mailer.send(db_run, row["email"], "payment_approved" if approved else "payment_rejected",
-                    {"label": label, "note": note}, wait=True)
-
     @app.cli.command("approve-payment")
     @click.argument("reference")
     def approve_command(reference):
         """Confirma um pagamento e ativa o plano por 30 dias."""
-        review(reference, True)
+        if not review(db_run, reference, True, wait=True):
+            raise click.ClickException("Não há pedido pendente com essa referência.")
         click.echo("Aprovado.")
 
     @app.cli.command("reject-payment")
@@ -299,5 +316,6 @@ def register(app, require_jwt, db_run, storage_used):
     @click.option("--motivo", default="")
     def reject_command(reference, motivo):
         """Recusa um pedido de pagamento."""
-        review(reference, False, motivo)
+        if not review(db_run, reference, False, motivo, wait=True):
+            raise click.ClickException("Não há pedido pendente com essa referência.")
         click.echo("Recusado.")

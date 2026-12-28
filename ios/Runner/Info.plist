@@ -30,9 +30,9 @@
 			<true/>
 		</dict>
 		<key>NSCameraUsageDescription</key>
-		<string>A câmara é usada para ler códigos QR.</string>
+		<string>A câmara é usada para ler códigos QR e para a foto de perfil.</string>
 		<key>NSPhotoLibraryUsageDescription</key>
-		<string>Para escolher uma imagem com um código QR.</string>
+		<string>Para escolher a foto de perfil ou uma imagem com um código QR.</string>
 		<key>UIBackgroundModes</key>
 		<array>
 			<string>audio</string>

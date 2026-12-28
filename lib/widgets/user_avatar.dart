@@ -20,7 +20,7 @@ class UserAvatar extends StatefulWidget {
 
 class _UserAvatarState extends State<UserAvatar> {
   static final _photo = ValueNotifier<Uint8List?>(null);
-  static String _owner = '';
+  static String? _owner;
 
   @override
   void initState() {
@@ -28,9 +28,10 @@ class _UserAvatarState extends State<UserAvatar> {
     _load();
   }
 
+  /// A foto é pedida uma vez por conta e partilhada por todos os ecrãs.
   Future<void> _load({bool force = false}) async {
     final user = AppSettingsController.instance.userId;
-    if (!force && _owner == user && _photo.value != null) return;
+    if (user.isEmpty || (!force && _owner == user)) return;
     if (_owner != user) _photo.value = null;
     _owner = user;
     final bytes = await ApiService.instance.fetchAvatar();
@@ -39,39 +40,85 @@ class _UserAvatarState extends State<UserAvatar> {
 
   Future<void> _change() async {
     final messenger = ScaffoldMessenger.of(context);
-    final file = await ImagePicker().pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 512,
-      maxHeight: 512,
-      imageQuality: 80,
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Escolher da galeria'),
+              onTap: () => Navigator.pop(ctx, 'gallery'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Tirar uma foto'),
+              onTap: () => Navigator.pop(ctx, 'camera'),
+            ),
+            if (_photo.value != null)
+              ListTile(
+                leading: const Icon(Icons.delete_outline_rounded,
+                    color: AppColors.danger),
+                title: const Text('Remover a foto'),
+                onTap: () => Navigator.pop(ctx, 'remove'),
+              ),
+          ],
+        ),
+      ),
     );
-    if (file == null) return;
-    final res = await ApiService.instance.uploadAvatar(file.path);
+    if (choice == null) return;
+    ActionResult res;
+    if (choice == 'remove') {
+      res = await ApiService.instance.deleteAvatar();
+    } else {
+      final XFile? file;
+      try {
+        file = await ImagePicker().pickImage(
+          source:
+              choice == 'camera' ? ImageSource.camera : ImageSource.gallery,
+          maxWidth: 512,
+          maxHeight: 512,
+          imageQuality: 80,
+        );
+      } catch (_) {
+        messenger.showSnackBar(const SnackBar(
+            content: Text('Sem acesso à câmara ou às fotos.')));
+        return;
+      }
+      if (file == null) return;
+      res = await ApiService.instance.uploadAvatar(file.path);
+    }
     if (res.ok) await _load(force: true);
     messenger.showSnackBar(SnackBar(content: Text(res.message)));
   }
 
   @override
   Widget build(BuildContext context) {
-    final name = AppSettingsController.instance.userName;
     final size = widget.size;
-    final avatar = ValueListenableBuilder<Uint8List?>(
-      valueListenable: _photo,
-      builder: (context, bytes, _) => CircleAvatar(
-        radius: size / 2,
-        backgroundColor: AppColors.accent,
-        backgroundImage: bytes == null ? null : MemoryImage(bytes),
-        child: bytes == null
-            ? Text(
-                name.isEmpty ? '?' : name[0].toUpperCase(),
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: size * 0.4,
-                  fontWeight: FontWeight.w800,
-                ),
-              )
-            : null,
-      ),
+    final avatar = ListenableBuilder(
+      listenable:
+          Listenable.merge([_photo, AppSettingsController.instance]),
+      builder: (context, _) {
+        final name = AppSettingsController.instance.userName;
+        final bytes = _photo.value;
+        return CircleAvatar(
+          radius: size / 2,
+          backgroundColor: AppColors.accent,
+          backgroundImage: bytes == null ? null : MemoryImage(bytes),
+          child: bytes == null
+              ? Text(
+                  name.isEmpty ? '?' : name[0].toUpperCase(),
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: size * 0.4,
+                    fontWeight: FontWeight.w800,
+                  ),
+                )
+              : null,
+        );
+      },
     );
     if (!widget.editable) return avatar;
     return Semantics(

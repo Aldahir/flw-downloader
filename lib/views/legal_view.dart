@@ -5,9 +5,7 @@ import '../widgets/app_header.dart';
 
 enum LegalDocType { terms, privacy, copyright }
 
-/// View displaying the exact Terms of Use, Privacy Policy, and Refund/Cancellation Policy
-/// extracted from the flw-downloader repository (web/js/pages/terms.js, privacy.js, refunds.js).
-/// Updated: 30 de novembro de 2026.
+/// Termos, privacidade e reembolsos. Têm de descrever o que a app faz de facto.
 class LegalView extends StatelessWidget {
   const LegalView({
     super.key,
@@ -64,7 +62,7 @@ class LegalView extends StatelessWidget {
                               ),
                             ),
                             Text(
-                              '30 nov 2026',
+                              '28 dez 2026',
                               style: TextStyle(
                                 fontSize: 11.5,
                                 color: AppColors.mutedOf(context),
@@ -117,75 +115,75 @@ class LegalView extends StatelessWidget {
       LegalDocType.terms => const [
           (
             '1. O serviço',
-            'O FLW Downloader permite descarregar vídeo e áudio de sites públicos, reproduzir ficheiros, gerar e ler códigos QR e, no plano Pro, transcrever, traduzir e legendar vídeos. Há um plano gratuito e planos Pro pagos (Base, Plus e Max).'
+            'O FLW Downloader permite descarregar vídeo e áudio de páginas públicas, reproduzi-los, criar listas de reprodução, gerar e ler códigos QR e transcrever ficheiros no telemóvel. Há um plano gratuito e planos Pro pagos (Base, Plus e Max).'
           ),
           (
             '2. Conta',
-            'Podes usar as funções gratuitas sem conta. Para comprar um plano Pro ou usar funções Pro precisas de uma conta com um email válido, ativada por código. Uma conta não ativada é apagada ao fim de 7 dias. És responsável pela tua palavra-passe e pelo que é feito com a tua conta.'
+            'Para usar a aplicação precisas de uma conta com um email válido. És responsável pela tua palavra-passe e pelo que é feito com a tua conta.'
           ),
           (
-            '3. Plano gratuito: limites',
-            '• 5 downloads por dia (meia-noite a meia-noite, hora de Luanda).\n• Apenas 1 desses 5 pode ser em qualidade máxima (acima de 720p). MP3 nunca conta como qualidade máxima.\n• Playlists no plano gratuito são sempre até 720p.\n• Ficheiros ficam disponíveis 60 minutos e depois são apagados automaticamente.\n• Downloads que falhem ou sejam cancelados não contam.'
+            '3. Plano gratuito',
+            '• 5 downloads por dia (hora de Luanda).\n• Só 1 desses 5 pode ser em qualidade máxima (acima de 720p).\n• Playlists de sites externos são só para planos Pro.\n• 1 GB de espaço no servidor.\n• O ficheiro fica no servidor até 60 minutos, ou até ser guardado no teu telemóvel.\n• Downloads que falhem ou que canceles não contam.'
           ),
           (
-            '4. Funções Pro',
-            'Os planos Pro (Base 4 000 Kz, Plus 7 000 Kz e Max 10 000 Kz / 30 dias) incluem downloads sem limite diário e na qualidade máxima, transcrição automática (Whisper), tradução para inglês, edição/aprovação de legendas (FFmpeg/Remotion), mais armazenamento (5 GB a 30 GB), validade de 30 a 60 dias, fila prioritária e quotas maiores na API.'
+            '4. Planos Pro',
+            'Pro Base (4 000 Kz), Plus (7 000 Kz) e Max (10 000 Kz), por 30 dias: downloads sem limite diário na qualidade máxima, playlists, 5, 15 ou 30 GB no servidor, ficheiros disponíveis 30 ou 60 dias e prioridade na fila.'
           ),
           (
-            '5. Transcrição, tradução e legendas',
-            'A transcrição e a tradução são feitas por IA e podem ter erros. O resultado aparece primeiro só para revisão e nada é gravado no vídeo sem a tua aprovação explícita.'
+            '5. Transcrição e prémio',
+            'A transcrição automática é feita por IA no próprio telemóvel e pode ter erros. O prémio de 2 000 Kz por 10 transcrições é pago depois de validado por uma pessoa; transcrições sem conteúdo válido podem ser recusadas.'
           ),
           (
             '6. Pagamentos',
-            'Preços em Kwanzas (Kz) por 30 dias a partir da ativação. Pagamento por Multicaixa Express / ATM (Entidade e Referência) ou transferência bancária (IBAN). Os planos não renovam sozinhos e não guardamos dados de cartão ou conta bancária.'
+            'Preços em Kwanzas (Kz) por 30 dias a partir da ativação. Pagamento por Multicaixa ou transferência bancária, com envio do comprovativo. Os planos não renovam sozinhos.'
           ),
           (
             '7. Conteúdo e direitos de autor',
-            'Só podes descarregar conteúdo que tens o direito de guardar (próprio, com licença que o permita, ou para uso pessoal onde a lei o permite). Não uses o serviço para contornar proteções técnicas nem redistribuir obras de terceiros sem autorização.'
+            'Só podes descarregar conteúdo que tens o direito de guardar (próprio, com licença que o permita, ou para uso pessoal onde a lei o permite). Não uses o serviço para contornar proteções técnicas nem redistribuas obras de terceiros sem autorização. Conteúdo protegido por DRM não é descarregado.'
           ),
           (
-            '8. Dados pessoais e alterações',
-            'Recolhemos apenas o necessário (nome, email, palavra-passe cifrada com scrypt, definições e histórico). Na base de dados guardamos só uma impressão cifrada do IP (HMAC). Podes pedir para apagar a conta em O meu perfil › Segurança. Tratamos os dados de acordo com a legislação angolana (Lei n.º 22/11).'
+            '8. Dados pessoais',
+            'Os teus dados são tratados de acordo com a Política de Privacidade e a legislação angolana (Lei n.º 22/11).'
           ),
         ],
       LegalDocType.privacy => const [
           (
-            '1. Minimização de dados',
-            'Recolhemos apenas o necessário: nome, email, palavra-passe (hash scrypt), telefone opcional (pagamentos e SMS de recuperação), foto opcional, definições, códigos QR dinâmicos e chaves de API (só hash).'
+            '1. O que recolhemos',
+            'Nome, email, palavra-passe (guardada apenas como hash), foto de perfil se a adicionares, histórico de downloads, mensagens que nos envias e, nos pagamentos, o comprovativo. O texto das transcrições fica no teu telemóvel.'
           ),
           (
-            '2. Histórico, IP e prazos',
-            'Sessões duram 30 dias; inícios de sessão até 12 meses; ficheiros do plano gratuito 60 min (30 a 60 dias nos planos Pro); códigos de ativação/recuperação 10 a 30 minutos; contas não ativadas 7 dias. Na base de dados não guardamos o IP em claro — apenas uma impressão cifrada HMAC.'
+            '2. Prazos',
+            'A sessão neste telemóvel dura até 1 ano ou até a terminares. Os ficheiros descarregados saem do servidor quando são guardados no telemóvel ou no fim do prazo do plano (60 minutos no gratuito, 30 ou 60 dias no Pro). O servidor mantém registos técnicos de erros.'
           ),
           (
             '3. Partilha',
-            'Não vendemos nem partilhamos os teus dados com terceiros para fins comerciais. Apenas as plataformas de origem, eventual serviço de email/SMS (quando solicitado) e autoridades quando exigido por lei recebem os dados estritamente necessários.'
+            'Não vendemos os teus dados. Só recebem o estritamente necessário as plataformas de onde descarregas, o serviço que envia os nossos emails e as autoridades quando a lei o exigir.'
           ),
           (
-            '4. Os teus direitos (Lei n.º 22/11 — Angola)',
-            '• Acesso e portabilidade: em O meu perfil › Segurança › “Pedir os meus dados”.\n• Retificação: altera o nome e telefone no teu perfil.\n• Apagamento: em O meu perfil › Segurança › “Deletar conta” (desativação imediata).\n• Reclamação: podes apresentar queixa à Agência de Proteção de Dados (APD) de Angola.'
+            '4. Os teus direitos (Lei n.º 22/11)',
+            '• Acesso e portabilidade: O meu perfil › Conta e Segurança › “Pedir os meus dados”.\n• Retificação: altera o nome e o email no mesmo ecrã.\n• Apagamento: “Eliminar conta”, no mesmo ecrã.\n• Reclamação: podes apresentar queixa à Agência de Proteção de Dados (APD) de Angola.'
           ),
           (
             '5. Segurança e menores',
-            'Ligações cifradas (HTTPS), palavras-passe com scrypt e bloqueio progressivo após 8 tentativas falhadas (15 min, 30 min, 1 h, 1 dia). Serviço não destinado a menores de 16 anos sem autorização parental.'
+            'As ligações são cifradas (HTTPS) e as tentativas de início de sessão são limitadas. O serviço não se destina a menores de 16 anos sem autorização parental.'
           ),
         ],
       LegalDocType.copyright => const [
           (
             '1. Antes de pagares',
-            'No checkout vês o resumo e decides se continuas. Enquanto o pedido estiver “por aprovar”, podes cancelá-lo em O meu perfil › Subscrição sem qualquer custo.'
+            'O pedido só ativa um plano depois de o comprovativo ser confirmado. Se ainda não pagaste, não há nada a devolver; para anular o pedido, fala connosco.'
           ),
           (
             '2. Depois de pagares',
-            'O plano é ativado após confirmação do comprovativo e dura 30 dias. Os planos não renovam sozinhos: não há cobranças futuras automáticas.'
+            'O plano é ativado após a confirmação e dura 30 dias. Não há cobranças automáticas.'
           ),
           (
             '3. Reembolsos',
-            'Se pagaste e o plano não foi ativado, ou pagaste a mais/em duplicado, devolvemos a diferença por transferência para o IBAN indicado. Respondemos no prazo máximo de 10 dias úteis.'
+            'Se pagaste e o plano não foi ativado, ou pagaste a mais ou em duplicado, devolvemos a diferença por transferência. Respondemos no prazo máximo de 10 dias úteis.'
           ),
           (
             '4. Direitos do consumidor',
-            'Esta política não limita os direitos conferidos pela legislação angolana de defesa do consumidor (Lei n.º 15/03, de 22 de julho).'
+            'Esta política não limita os direitos conferidos pela lei de defesa do consumidor (Lei n.º 15/03, de 22 de julho).'
           ),
         ],
     };

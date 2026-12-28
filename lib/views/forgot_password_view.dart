@@ -176,8 +176,8 @@ class _ForgotPasswordViewState extends State<ForgotPasswordView> {
           if (!_emailConfigured && !_sms) ...[
             gap,
             _text(
-              'O servidor ainda não envia email. O código fica no ficheiro '
-              'flw-py/logs/emails.log do computador que corre a API.',
+              'De momento não conseguimos enviar o email. Fala connosco '
+              'para recuperares a conta.',
               color: AppColors.textOf(context),
             ),
           ],

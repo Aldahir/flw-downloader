@@ -137,9 +137,30 @@ Future<void> showMediaActionDialog({
                   icon: Icons.delete_outline_rounded,
                   label: s.actionDelete,
                   color: AppColors.danger,
-                  onTap: () {
+                  onTap: () async {
                     Navigator.of(dialogContext).pop();
-                    DownloadManager.instance.delete(item.id);
+                    final sure = await showDialog<bool>(
+                      context: navigator.context,
+                      builder: (ctx) => AlertDialog(
+                        title: const Text('Apagar ficheiro?'),
+                        content: const Text(
+                            'É removido da lista e do telemóvel.'),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.of(ctx).pop(false),
+                            child: Text(s.cancel),
+                          ),
+                          FilledButton(
+                            style: FilledButton.styleFrom(
+                                backgroundColor: AppColors.danger),
+                            onPressed: () => Navigator.of(ctx).pop(true),
+                            child: Text(s.actionDelete),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (sure != true) return;
+                    await DownloadManager.instance.delete(item.id);
                     notify(s.deletedItem);
                   },
                 ),

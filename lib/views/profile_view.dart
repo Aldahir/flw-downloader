@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../controllers/app_settings_controller.dart';
 import '../l10n/app_strings.dart';
@@ -8,6 +9,32 @@ import '../widgets/user_avatar.dart';
 import 'account_security_view.dart';
 import 'legal_view.dart';
 import 'plans_view.dart';
+
+/// Confirma e termina a sessão neste telemóvel, sem esperar pelo servidor.
+Future<void> confirmSignOut(BuildContext context) async {
+  final s = AppStrings.of(context);
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(s.signOut),
+      content: const Text('Queres terminar a sessão neste telemóvel?'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(false),
+          child: Text(s.cancel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+          child: Text(s.signOut),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true) return;
+  // O pedido leva a chave atual; se não houver rede, a sessão local sai na mesma.
+  unawaited(ApiService.instance.logout());
+  await AppSettingsController.instance.signOut();
+}
 
 /// Pede a palavra-passe e elimina a conta no servidor e no telemóvel.
 Future<void> confirmDeleteAccount(BuildContext context) async {
@@ -148,7 +175,7 @@ class ProfileView extends StatelessWidget {
                                 ),
                                 title: const Text('Conta e Segurança'),
                                 subtitle: const Text(
-                                  'Alterar dados, palavra-passe e sessões',
+                                  'Alterar dados e palavra-passe',
                                   style: TextStyle(fontSize: 11.5),
                                 ),
                                 trailing:
@@ -211,10 +238,7 @@ class ProfileView extends StatelessWidget {
                                   color: AppColors.textOf(context),
                                 ),
                                 title: Text(s.signOut),
-                                onTap: () async {
-                                  await ApiService.instance.logout();
-                                  await controller.signOut();
-                                },
+                                onTap: () => confirmSignOut(context),
                               ),
                               Divider(
                                 height: 1,

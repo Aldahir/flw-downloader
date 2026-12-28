@@ -144,7 +144,7 @@ class ApiService {
       final token = data['access_token']?.toString();
       final userId = user['id']?.toString();
       if (token == null || token.isEmpty || userId == null) {
-        return failure('Resposta inesperada da API.');
+        return failure('Resposta inesperada do servidor.');
       }
       return (
         ok: true,
@@ -171,9 +171,13 @@ class ApiService {
     }
   }
 
-  Future<ActionResult> updateMe({required String name, required String email}) =>
-      _action(() => _client()
-          .put<dynamic>('/api/auth/me', data: {'name': name, 'email': email}));
+  Future<ActionResult> updateMe(
+          {required String name, required String email, String? password}) =>
+      _action(() => _client().put<dynamic>('/api/auth/me', data: {
+            'name': name,
+            'email': email,
+            if (password != null) 'password': password,
+          }));
 
   Future<ActionResult> changePassword(String current, String next) =>
       _action(() => _client().post<dynamic>('/api/auth/password',
@@ -243,6 +247,9 @@ class ApiService {
       return null;
     }
   }
+
+  Future<ActionResult> deleteAvatar() =>
+      _action(() => _client().delete<dynamic>('/api/auth/me/avatar'));
 
   Future<ActionResult> uploadAvatar(String path) => _action(() async =>
       _client().post<dynamic>('/api/auth/me/avatar',
@@ -392,9 +399,7 @@ class ApiService {
           : null;
       return (
         ok: true,
-        message: id != null
-            ? 'Download iniciado (job: $id).'
-            : 'Download adicionado à fila no servidor.',
+        message: 'Download iniciado.',
         jobId: id,
       );
     } on DioException catch (e) {
@@ -463,7 +468,7 @@ class ApiService {
         ok: sizeBytes > 0,
         localPath: filePath,
         sizeMb: sizeBytes / (1024 * 1024),
-        error: sizeBytes > 0 ? null : 'Ficheiro vazio recebido da API.',
+        error: sizeBytes > 0 ? null : 'O servidor enviou um ficheiro vazio.',
       );
     } on DioException catch (e) {
       return (
@@ -559,7 +564,7 @@ class ApiService {
     if (e.response?.statusCode == 401) {
       return 'Sem autenticação ou chave inválida. Faz login novamente.';
     }
-    return 'Não foi possível contactar ${AppSettingsController.instance.apiBaseUrl}.';
+    return 'Sem ligação ao servidor. Verifica a Internet e tenta de novo.';
   }
 }
 

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -39,10 +40,10 @@ class AppSettingsController extends ChangeNotifier {
 
   static const int rewardGoal = 10;
   static const int rewardAmountKz = 2000;
-  //static const String defaultApiBaseUrl = 'http://localhost:1066';
-  /// Para a API publicada: `--dart-define=API_URL=https://api.exemplo.com`.
+  /// Servidor publicado. Em desenvolvimento pode trocar-se com
+  /// `--dart-define=API_URL=http://…` ou no ecrã de entrada.
   static const String defaultApiBaseUrl = String.fromEnvironment('API_URL',
-      defaultValue: 'http://192.168.1.100:1066');
+      defaultValue: 'https://api.twoceansmining.ao');
 
   ThemeMode _themeMode = ThemeMode.system;
   Locale? _locale;
@@ -136,11 +137,11 @@ class AppSettingsController extends ChangeNotifier {
     _userPhone = prefs.getString(_kUserPhone) ?? '';
     _userId = prefs.getString(_kUserId) ?? '';
     _defaultAudio = prefs.getBool(_kDefaultAudio) ?? false;
-    // Quem guardou o antigo endereço local passa para o que esta versão traz.
-    final savedUrl = prefs.getString(_kApiBaseUrl);
-    _apiBaseUrl = savedUrl == null || savedUrl == 'http://192.168.1.100:1066'
+    // A versão publicada usa sempre o servidor com que foi gerada: um endereço
+    // local guardado de testes anteriores deixa de contar.
+    _apiBaseUrl = kReleaseMode
         ? defaultApiBaseUrl
-        : savedUrl;
+        : prefs.getString(_kApiBaseUrl) ?? defaultApiBaseUrl;
     _apiKey = prefs.getString(_kApiKey) ?? '';
     _tokenId = prefs.getString(_kTokenId) ?? '';
     _tokenExpiresAt = prefs.getString(_kTokenExpiresAt) ?? '';

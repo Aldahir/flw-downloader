@@ -119,7 +119,7 @@ class AppStrings {
       );
   String get signOut => _pick('Terminar sessão', 'Sign out', 'Déconnexion');
   String get deleteAccount => _pick(
-        'Deletar conta',
+        'Eliminar conta',
         'Delete account',
         'Supprimer le compte',
       );

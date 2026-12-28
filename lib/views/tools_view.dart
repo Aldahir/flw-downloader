@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../controllers/app_settings_controller.dart';
 import '../theme/app_tokens.dart';
@@ -42,7 +43,7 @@ class ToolsView extends StatelessWidget {
             null,
             () => const QrReaderView(),
           ),
-          (
+          if (kDebugMode) (
             Icons.api_rounded,
             'Servidor da API',
             'Testa a ligação local e consulta os endpoints v1',

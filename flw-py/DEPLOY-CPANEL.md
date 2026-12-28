@@ -77,3 +77,15 @@ Quem já tem a app instalada mantém o endereço antigo: muda-o em Definições.
 - O utilizador de demonstração não é criado em produção.
 - Se o YouTube pedir verificação, é preciso um ficheiro de cookies (`YTDLP_COOKIES` no `.env`).
   Usa uma conta que não te faça falta e nunca o ponhas numa pasta pública.
+
+## Administração
+
+No `.env` do servidor, acrescentar `ADMIN_PASSWORD=` com uma palavra-passe de pelo menos 12 caracteres e
+reiniciar a aplicação. O painel fica em `https://<domínio>/admin/`. Sem essa variável responde 404.
+Ficheiros envolvidos: `app.py`, `billing.py` e `adminpanel.py`.
+
+## Segredo obrigatório e limites
+
+- O `.env` tem de ter `JWT_SECRET_KEY` com pelo menos 16 caracteres aleatórios; sem isso a API não arranca.
+- Registo: 10 contas por hora e por endereço (`REGISTER_MAX_PER_HOUR` para mudar).
+- Pedidos até 8 MB; só `/api/convert/mp3` aceita até 1 GB.

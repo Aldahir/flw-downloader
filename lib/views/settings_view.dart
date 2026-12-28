@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../controllers/app_settings_controller.dart';
 import '../l10n/app_strings.dart';
 import '../services/platform_bridge.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/local_components_sheet.dart';
+import '../widgets/user_avatar.dart';
 import 'api_docs_view.dart';
 import 'legal_view.dart';
 import 'login_view.dart';
@@ -167,25 +169,7 @@ class _SettingsViewState extends State<SettingsView> {
                   children: controller.isLoggedIn
                       ? [
                           ListTile(
-                            leading: Container(
-                              width: 38,
-                              height: 38,
-                              decoration: const BoxDecoration(
-                                gradient: AppColors.brandGradient,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Center(
-                                child: Text(
-                                  controller.userName.isNotEmpty
-                                      ? controller.userName[0].toUpperCase()
-                                      : 'F',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                              ),
-                            ),
+                            leading: const UserAvatar(size: 38),
                             title: Text(
                               controller.userName,
                               style: const TextStyle(
@@ -384,7 +368,7 @@ class _SettingsViewState extends State<SettingsView> {
                         ),
                       ),
                       subtitle: Text(
-                        'Transcrição manual (2 000 Kz) · QR · Contacto',
+                        'Transcrição · QR · Planos · Contacto',
                         style: TextStyle(
                           fontSize: 11.5,
                           color: AppColors.mutedOf(context),
@@ -402,7 +386,7 @@ class _SettingsViewState extends State<SettingsView> {
                         color: AppColors.accentTextOf(context),
                       ),
                       title: const Text(
-                        'Componentes locais',
+                        'Transcrição no telemóvel',
                         style: TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w600,
@@ -410,8 +394,8 @@ class _SettingsViewState extends State<SettingsView> {
                       ),
                       subtitle: Text(
                         controller.allLocalComponentsInstalled
-                            ? 'FFmpeg e Whisper instalados (2/2)'
-                            : 'FFmpeg & Whisper · ${controller.installedLocalComponentsCount}/2 instalados',
+                            ? 'Transcrição pronta a usar'
+                            : 'Descarregar o modelo para transcrever (142 MB)',
                         style: TextStyle(
                           fontSize: 11.5,
                           color: AppColors.mutedOf(context),
@@ -420,8 +404,8 @@ class _SettingsViewState extends State<SettingsView> {
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () => showLocalComponentsSheet(context),
                     ),
-                    Divider(height: 1, color: AppColors.borderOf(context)),
-                    ListTile(
+                    if (kDebugMode) Divider(height: 1, color: AppColors.borderOf(context)),
+                    if (kDebugMode) ListTile(
                       leading: Icon(
                         Icons.api_rounded,
                         color: AppColors.accentTextOf(context),

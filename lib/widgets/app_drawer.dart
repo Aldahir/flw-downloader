@@ -57,7 +57,7 @@ class AppDrawer extends StatelessWidget {
                 elevation: 0,
                 child: ListTile(
                   contentPadding: const EdgeInsets.all(AppSpacing.md),
-                  leading: const UserAvatar(size: 52, editable: true),
+                  leading: const UserAvatar(size: 52),
                   title: Text(
                     user.userName,
                     maxLines: 1,
