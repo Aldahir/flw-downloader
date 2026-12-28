@@ -1,12 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
-import 'package:share_plus/share_plus.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/app_header.dart';
-import '../widgets/gradient_button.dart';
-import 'video_downloader_view.dart';
+import '../widgets/qr_result_card.dart';
 
 /// Leitor de QR: pela câmara ou a partir de uma imagem. Tudo no aparelho.
 class QrReaderView extends StatefulWidget {
@@ -62,22 +59,6 @@ class _QrReaderViewState extends State<QrReaderView> {
     }
   }
 
-  Future<void> _copy() async {
-    await Clipboard.setData(ClipboardData(text: _result!));
-    if (mounted) _notify('Conteúdo copiado.');
-  }
-
-  Future<void> _share() async {
-    final box = context.findRenderObject() as RenderBox?;
-    await SharePlus.instance.share(
-      ShareParams(
-        text: _result!,
-        sharePositionOrigin:
-            box == null ? null : box.localToGlobal(Offset.zero) & box.size,
-      ),
-    );
-  }
-
   Widget _source({
     required IconData icon,
     required String title,
@@ -111,8 +92,6 @@ class _QrReaderViewState extends State<QrReaderView> {
   @override
   Widget build(BuildContext context) {
     final result = _result;
-    final scheme = result == null ? null : Uri.tryParse(result)?.scheme;
-    final isLink = scheme == 'http' || scheme == 'https';
 
     return Scaffold(
       backgroundColor: AppColors.bgOf(context),
@@ -157,50 +136,7 @@ class _QrReaderViewState extends State<QrReaderView> {
                   ),
                   if (result != null) ...[
                     const SizedBox(height: AppSpacing.sm),
-                    Container(
-                      padding: const EdgeInsets.all(AppSpacing.lg),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceTintOf(context),
-                        borderRadius: BorderRadius.circular(AppRadius.lg),
-                      ),
-                      child: SelectableText(
-                        result,
-                        style: TextStyle(color: AppColors.textOf(context)),
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: _copy,
-                            icon: const Icon(Icons.copy_rounded),
-                            label: const Text('Copiar'),
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.md),
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: _share,
-                            icon: const Icon(Icons.share_outlined),
-                            label: const Text('Partilhar'),
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (isLink) ...[
-                      const SizedBox(height: AppSpacing.md),
-                      GradientButton(
-                        label: 'Descarregar deste link',
-                        icon: Icons.download_rounded,
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                VideoDownloaderView(initialUrl: result),
-                          ),
-                        ),
-                      ),
-                    ],
+                    QrResultCard(raw: result),
                   ],
                 ],
               ),
@@ -221,8 +157,16 @@ class _CameraScanView extends StatefulWidget {
 }
 
 class _CameraScanViewState extends State<_CameraScanView> {
-  // Sem controlador próprio, o MobileScanner gere o ciclo de vida da câmara.
+  final _controller = MobileScannerController(
+    formats: const [BarcodeFormat.qrCode],
+  );
   bool _done = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   void _onDetect(BarcodeCapture capture) {
     final value = capture.barcodes.firstOrNull?.rawValue;
@@ -238,12 +182,27 @@ class _CameraScanViewState extends State<_CameraScanView> {
       body: SafeArea(
         child: Column(
           children: [
-            const VidSnapAppBar(
+            VidSnapAppBar(
               title: 'Ler pela câmara',
-              trailing: SizedBox(width: 38),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: 'Lanterna',
+                    icon: const Icon(Icons.flashlight_on_outlined),
+                    onPressed: _controller.toggleTorch,
+                  ),
+                  IconButton(
+                    tooltip: 'Trocar de câmara',
+                    icon: const Icon(Icons.cameraswitch_outlined),
+                    onPressed: _controller.switchCamera,
+                  ),
+                ],
+              ),
             ),
             Expanded(
               child: MobileScanner(
+                controller: _controller,
                 onDetect: _onDetect,
                 errorBuilder: (context, error) => Center(
                   child: Padding(
