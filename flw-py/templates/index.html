@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Documentação da API — Mídia &amp; QR Code</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/docs.css') }}">
+</head>
+<body>
+  <div id="wrapper">
+    <!-- Sidebar -->
+    <aside id="sidebar">
+      <div class="sidebar-brand">
+        <img src="{{ url_for('static', filename='assets/logo.svg') }}" alt="Logo" width="24" height="24">
+        <span>FLW Media API</span>
+      </div>
+
+      <nav class="menu" aria-label="Navegação da API">
+        <div class="menu-group-title">Geral</div>
+        <ul>
+          <li><a href="#intro" class="active">Visão Geral</a></li>
+          <li><a href="#health">GET /api/health</a></li>
+        </ul>
+
+        <div class="menu-group-title">Autenticação (JWT 1 Ano)</div>
+        <ul>
+          <li><a href="#auth-login">POST /api/auth/login</a></li>
+          <li><a href="#auth-register">POST /api/auth/register</a></li>
+          <li><a href="#auth-keys">GET /api/auth/keys</a></li>
+        </ul>
+
+        <div class="menu-group-title">Mídia &amp; Utilitários</div>
+        <ul>
+          <li><a href="#media-info">POST /api/info</a></li>
+          <li><a href="#media-download">POST /api/download</a></li>
+          <li><a href="#media-progress">GET /api/progress/&lt;id&gt;</a></li>
+          <li><a href="#media-videos">GET /api/v1/videos</a></li>
+          <li><a href="#media-delete">DELETE /api/videos/&lt;id&gt;</a></li>
+          <li><a href="#util-qrcode">GET /api/qrcode</a></li>
+        </ul>
+      </nav>
+    </aside>
+
+    <!-- Main (80% da tela) -->
+    <main>
+      <header class="site-header">
+        <div class="header-left">
+          <button id="toggleSidebarBtn" class="icon-btn" type="button" aria-label="Recolher menu" aria-expanded="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="square">
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+          <h1 class="site-title">Documentação Técnica — API de Transferência de Mídia &amp; QR Code</h1>
+        </div>
+
+        <div class="header-right">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2">
+              <circle cx="11" cy="11" r="7"></circle>
+              <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
+            </svg>
+            <input type="search" id="docSearch" placeholder="Pesquisar endpoint..." aria-label="Pesquisar endpoint">
+          </div>
+
+          <button id="openLoginBtn" class="icon-btn" type="button" aria-label="Entrar / Gerar chave JWT" title="Entrar">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2">
+              <circle cx="12" cy="8" r="4"></circle>
+              <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"></path>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Barra de Bearer Token -->
+      <div class="token-strip">
+        <strong>Bearer Token:</strong>
+        <input type="text" id="globalToken" placeholder="Cole o seu token JWT aqui ou use o ícone de utilizador no cabeçalho">
+        <button type="button" class="btn secondary" onclick="clearApiToken()">Limpar</button>
+      </div>
+
+      <!-- Corpo -->
+      <div class="content-area">
+        <!-- Visão Geral -->
+        <section id="intro" class="doc-section" data-keywords="visao geral jwt bearer introducao">
+          <h2>Visão Geral</h2>
+          <p>
+            Esta API permite consultar metadados de vídeos, áudios e <em>playlists</em> antes de iniciar a transferência,
+            bem como gerar códigos QR em formato de imagem (<strong>PNG</strong>) ou vector (<strong>SVG</strong>).
+            Todas as rotas operacionais exigem um token <strong>Bearer JWT</strong> com validade de <strong>365 dias</strong>, registado em MySQL.
+          </p>
+          <p>
+            Cabeçalho obrigatório nas rotas protegidas:
+            <code>Authorization: Bearer &lt;seu_token_jwt&gt;</code>
+          </p>
+          <div class="dont-box">
+            <strong>O que não fazer:</strong> Não partilhe a sua chave JWT em repositórios públicos nem a exponha em código-fonte acessível a terceiros. Caso suspeite de uso indevido, revogue-a imediatamente através de <code>DELETE /api/auth/keys/&lt;token_id&gt;</code>.
+          </div>
+        </section>
+
+        <!-- Health -->
+        <section id="health" class="doc-section" data-keywords="health status mysql cookies ffmpeg">
+          <div class="endpoint-header">
+            <span class="method-badge public">GET</span>
+            <span class="endpoint-path">/api/health</span>
+            <span class="auth-tag">Público</span>
+          </div>
+          <p>Verifica se o servidor Flask está activo, se a ligação ao MySQL responde e se o ficheiro de cookies e o FFmpeg foram detectados.</p>
+          <div class="dont-box">
+            <strong>O que não fazer:</strong> Não use esta rota para fazer <em>polling</em> excessivo (ex.: a cada segundo); um intervalo de 30–60 segundos é suficiente para monitorização.
+          </div>
+          <div class="tester">
+            <button type="button" class="btn" onclick="testHealth()">Executar teste</button>
+            <pre id="out-health" class="response-out">Aguardando execução...</pre>
+          </div>
+        </section>
+
+        <!-- Login -->
+        <section id="auth-login" class="doc-section" data-keywords="login auth jwt token chave">
+          <div class="endpoint-header">
+            <span class="method-badge public">POST</span>
+            <span class="endpoint-path">/api/auth/login</span>
+            <span class="auth-tag">Público</span>
+          </div>
+          <p>Autentica um utilizador registado e emite um novo <strong>Bearer Token JWT válido por 1 ano</strong>. Conta de exemplo: <code>demo@api.local</code> / <code>demo123456</code>.</p>
+          <table class="doc-table">
+            <thead><tr><th>Campo (JSON)</th><th>Obrigatório</th><th>Descrição</th></tr></thead>
+            <tbody>
+              <tr><td><code>email</code></td><td>Sim</td><td>Email da conta registada.</td></tr>
+              <tr><td><code>password</code></td><td>Sim</td><td>Palavra-passe da conta.</td></tr>
+              <tr><td><code>label</code></td><td>Não</td><td>Nome identificador da chave no MySQL.</td></tr>
+            </tbody>
+          </table>
+          <div class="dont-box">
+            <strong>O que não fazer:</strong> Não gere uma nova chave de 1 ano a cada requisição. Faça login uma vez, guarde o token de forma segura e reutilize-o.
+          </div>
+          <div class="tester">
+            <div class="tester-row">
+              <input type="email" id="loginEmail" value="demo@api.local" placeholder="Email">
+              <input type="password" id="loginPass" value="demo123456" placeholder="Password">
+              <input type="text" id="loginLabel" value="Chave Painel" placeholder="Rótulo">
+            </div>
+            <button type="button" class="btn" onclick="testLogin()">Gerar chave (1 ano)</button>
+            <pre id="out-login" class="response-out">Aguardando execução...</pre>
+          </div>
+        </section>
+
+        <!-- Register -->
+        <section id="auth-register" class="doc-section" data-keywords="register registo conta criar usuario">
+          <div class="endpoint-header">
+            <span class="method-badge public">POST</span>
+            <span class="endpoint-path">/api/auth/register</span>
+            <span class="auth-tag">Público</span>
+          </div>
+          <p>Cria um novo utilizador no MySQL e devolve de imediato uma chave JWT válida por 1 ano.</p>
+          <table class="doc-table">
+            <thead><tr><th>Campo (JSON)</th><th>Obrigatório</th><th>Descrição</th></tr></thead>
+            <tbody>
+              <tr><td><code>name</code></td><td>Sim</td><td>Nome completo ou designação.</td></tr>
+              <tr><td><code>email</code></td><td>Sim</td><td>Endereço de email único.</td></tr>
+              <tr><td><code>password</code></td><td>Sim</td><td>Mínimo de 6 caracteres.</td></tr>
+            </tbody>
+          </table>
+          <div class="dont-box">
+            <strong>O que não fazer:</strong> Não envie palavras-passe fracas nem tente registar o mesmo email várias vezes (a API devolverá erro <code>409 Conflict</code>).
+          </div>
+          <div class="tester">
+            <div class="tester-row">
+              <input type="text" id="regName" placeholder="Nome">
+              <input type="email" id="regEmail" placeholder="Email">
+              <input type="password" id="regPass" placeholder="Password (mín. 6)">
+            </div>
+            <button type="button" class="btn" onclick="testRegister()">Criar conta</button>
+            <pre id="out-register" class="response-out">Aguardando execução...</pre>
+          </div>
+        </section>
+
+        <!-- List Keys -->
+        <section id="auth-keys" class="doc-section" data-keywords="keys chaves listar revogar">
+          <div class="endpoint-header">
+            <span class="method-badge">GET</span>
+            <span class="endpoint-path">/api/auth/keys</span>
+            <span class="auth-tag">Requer Bearer JWT</span>
+          </div>
+          <p>Devolve a lista de chaves de API pertencentes ao utilizador autenticado, incluindo data de expiração, estado e último uso.</p>
+          <div class="dont-box">
+            <strong>O que não fazer:</strong> Não espere ver o token JWT em texto limpo nesta resposta — por segurança, apenas o hash SHA-256 é armazenado no MySQL.
+          </div>
+          <div class="tester">
+            <button type="button" class="btn" onclick="testListKeys()">Listar chaves</button>
+            <pre id="out-keys" class="response-out">Aguardando execução...</pre>
+          </div>
+        </section>
+
+        <!-- Info -->
+        <section id="media-info" class="doc-section" data-keywords="info metadados video audio playlist formatos">
+          <div class="endpoint-header">
+            <span class="method-badge">POST</span>
+            <span class="endpoint-path">/api/info</span>
+            <span class="auth-tag">Requer Bearer JWT</span>
+          </div>
+          <p><strong>Etapa 1 obrigatória:</strong> consulta os metadados do vídeo, áudio ou <em>playlist</em> sem descarregar ficheiros, listando todos os <code>format_id</code> disponíveis.</p>
+          <table class="doc-table">
+            <thead><tr><th>Parâmetro (JSON ou Query)</th><th>Obrigatório</th><th>Descrição</th></tr></thead>
+            <tbody>
+              <tr><td><code>url</code></td><td>Sim</td><td>Endereço completo do vídeo, áudio ou playlist suportado pelo <code>yt-dlp</code>.</td></tr>
+            </tbody>
+          </table>
+          <div class="dont-box">
+            <strong>O que não fazer:</strong> Não salte esta etapa enviando um <code>format_id</code> aleatório para <code>/api/download</code>; nem todos os vídeos têm as mesmas resoluções ou streams.
+          </div>
+          <div class="tester">
+            <div class="tester-row">
+              <input type="url" id="infoUrl" placeholder="https://www.youtube.com/watch?v=...">
+            </div>
+            <button type="button" class="btn" onclick="testInfo()">Analisar metadados</button>
+            <pre id="out-info" class="response-out">Aguardando execução...</pre>
+          </div>
+        </section>
+
+        <!-- Download -->
+        <section id="media-download" class="doc-section" data-keywords="download transferir mp4 mp3 video audio">
+          <div class="endpoint-header">
+            <span class="method-badge">POST</span>
+            <span class="endpoint-path">/api/download</span>
+            <span class="auth-tag">Requer Bearer JWT</span>
+          </div>
+          <p><strong>Etapa 2:</strong> inicia a transferência em segundo plano e devolve um <code>job_id</code> para acompanhar o progresso.</p>
+          <table class="doc-table">
+            <thead><tr><th>Campo (JSON)</th><th>Obrigatório</th><th>Descrição</th></tr></thead>
+            <tbody>
+              <tr><td><code>url</code></td><td>Sim</td><td>Link do vídeo ou playlist.</td></tr>
+              <tr><td><code>format_id</code></td><td>Não</td><td>ID obtido em <code>/api/info</code> (ex.: <code>18</code>, <code>140</code> ou <code>bestvideo+bestaudio/best</code>).</td></tr>
+              <tr><td><code>is_playlist</code></td><td>Não</td><td><code>true</code> para descarregar playlist completa (padrão: <code>false</code>).</td></tr>
+            </tbody>
+          </table>
+          <div class="dont-box">
+            <strong>O que não fazer:</strong> Não envie <code>format_id</code> inventados; utilize os IDs devolvidos em <code>/api/info</code>. A conversão final é realizada na app do utilizador.
+          </div>
+          <div class="tester">
+            <div class="tester-row">
+              <input type="url" id="dlUrl" placeholder="URL do vídeo ou playlist">
+              <input type="text" id="dlFormat" value="" placeholder="format_id (opcional)">
+            </div>
+            <button type="button" class="btn" onclick="testDownload()">Iniciar transferência</button>
+            <pre id="out-download" class="response-out">Aguardando execução...</pre>
+          </div>
+        </section>
+
+        <!-- Progress -->
+        <section id="media-progress" class="doc-section" data-keywords="progress progresso job status">
+          <div class="endpoint-header">
+            <span class="method-badge">GET</span>
+            <span class="endpoint-path">/api/progress/&lt;job_id&gt;</span>
+            <span class="auth-tag">Requer Bearer JWT</span>
+          </div>
+          <p>Devolve a percentagem actual, velocidade, ETA e o nome do ficheiro pronto quando <code>status</code> for <code>done</code>.</p>
+          <div class="dont-box">
+            <strong>O que não fazer:</strong> Não consulte o progresso sem aguardar pelo menos 1 segundo entre pedidos para evitar sobrecarga no servidor.
+          </div>
+          <div class="tester">
+            <div class="tester-row">
+              <input type="text" id="progJobId" placeholder="job_id">
+            </div>
+            <button type="button" class="btn" onclick="testProgress()">Consultar progresso</button>
+            <pre id="out-progress" class="response-out">Aguardando execução...</pre>
+          </div>
+        </section>
+
+        <!-- List Videos -->
+        <section id="media-videos" class="doc-section" data-keywords="videos listar historico downloads v1">
+          <div class="endpoint-header">
+            <span class="method-badge">GET</span>
+            <span class="endpoint-path">/api/v1/videos</span>
+            <span class="auth-tag">Requer Bearer JWT</span>
+          </div>
+          <p>Lista as tarefas e ficheiros de transferência associados ao utilizador autenticado (persistidos em disco).</p>
+          <div class="tester">
+            <button type="button" class="btn" onclick="testListVideos()">Listar vídeos</button>
+            <pre id="out-videos" class="response-out">Aguardando execução...</pre>
+          </div>
+        </section>
+
+        <!-- Delete Video -->
+        <section id="media-delete" class="doc-section" data-keywords="delete apagar remover limpar video job">
+          <div class="endpoint-header">
+            <span class="method-badge">DELETE</span>
+            <span class="endpoint-path">/api/videos/&lt;job_id&gt;</span>
+            <span class="auth-tag">Requer Bearer JWT</span>
+          </div>
+          <p>Remove o ficheiro e o registo <code>job.json</code> de uma tarefa concluída ou com erro. Também existe <code>POST /api/videos/cleanup</code> para limpar pastas antigas.</p>
+          <div class="tester">
+            <div class="tester-row">
+              <input type="text" id="delJobId" placeholder="job_id">
+            </div>
+            <button type="button" class="btn" onclick="testDeleteVideo()">Apagar tarefa</button>
+            <pre id="out-delete" class="response-out">Aguardando execução...</pre>
+          </div>
+        </section>
+
+        <!-- QR Code -->
+        <section id="util-qrcode" class="doc-section" data-keywords="qrcode qr png svg imagem vetor">
+          <div class="endpoint-header">
+            <span class="method-badge">GET</span>
+            <span class="endpoint-path">/api/qrcode?url=...&amp;format=png|svg</span>
+            <span class="auth-tag">Requer Bearer JWT</span>
+          </div>
+          <p>Gera e transfere um código QR em dois formatos principais: imagem matricial (<strong>PNG</strong>) ou vector escalável (<strong>SVG</strong>).</p>
+          <table class="doc-table">
+            <thead><tr><th>Query Param</th><th>Obrigatório</th><th>Descrição</th></tr></thead>
+            <tbody>
+              <tr><td><code>url</code></td><td>Sim</td><td>Texto ou link a codificar.</td></tr>
+              <tr><td><code>format</code></td><td>Não</td><td><code>png</code> (padrão) ou <code>svg</code>.</td></tr>
+            </tbody>
+          </table>
+          <div class="dont-box">
+            <strong>O que não fazer:</strong> Não envie URLs sem codificação (<em>URL encode</em>) quando o endereço original já contiver parâmetros <code>?</code> ou <code>&amp;</code>.
+          </div>
+          <div class="tester">
+            <div class="tester-row">
+              <input type="text" id="qrUrl" value="https://exemplo.com" placeholder="Texto ou URL">
+              <select id="qrFmt">
+                <option value="png">PNG (Imagem)</option>
+                <option value="svg">SVG (Vetor)</option>
+              </select>
+            </div>
+            <button type="button" class="btn" onclick="testQrCode()">Gerar QR Code</button>
+            <pre id="out-qr" class="response-out">Aguardando execução...</pre>
+          </div>
+        </section>
+      </div>
+
+      <!-- Footer -->
+      <footer class="site-footer">
+        <div>
+          <span id="footerDate">2026</span> &bull; &copy; 2026 FLW Media API. Todos os direitos reservados.
+          &mdash; <em>Mídia e vectores sob controlo, sem excessos.</em>
+        </div>
+        <div class="footer-links">
+          <a href="#intro">Termos de Uso</a>
+          <a href="#intro">Política de Privacidade</a>
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <!-- Modal de Login -->
+  <div id="loginModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="loginModalTitle">
+    <div class="modal">
+      <h3 id="loginModalTitle">Entrar na API</h3>
+      <p style="margin:0 0 14px; font-size:0.84rem; color:#52525b;">
+        Autentique-se para gerar e aplicar automaticamente um Bearer Token válido por 1 ano.
+      </p>
+      <form id="modalLoginForm">
+        <div class="modal-field">
+          <label for="modalEmail">Email</label>
+          <input type="email" id="modalEmail" value="demo@api.local" required>
+        </div>
+        <div class="modal-field">
+          <label for="modalPassword">Password</label>
+          <input type="password" id="modalPassword" value="demo123456" required>
+        </div>
+        <div id="modalStatus" style="font-size:0.82rem; min-height:18px; color:#6d28d9;"></div>
+        <div class="modal-actions">
+          <button type="button" class="btn secondary" id="closeLoginBtn">Cancelar</button>
+          <button type="submit" class="btn">Entrar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/docs.js') }}"></script>
+</body>
+</html>

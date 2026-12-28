@@ -1,0 +1,58 @@
+import 'package:flutter/material.dart';
+import '../controllers/app_settings_controller.dart';
+import '../widgets/bottom_nav_bar.dart';
+import '../widgets/local_components_sheet.dart';
+import 'downloads_view.dart';
+import 'home_view.dart';
+import 'progress_view.dart';
+import 'settings_view.dart';
+
+/// Main shell hosting the 4 persistent bottom navigation tabs.
+class MainShellView extends StatefulWidget {
+  const MainShellView({super.key});
+
+  @override
+  State<MainShellView> createState() => _MainShellViewState();
+}
+
+class _MainShellViewState extends State<MainShellView> {
+  int _currentIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // Primeira utilização: só abre com o ecrã principal à frente de tudo.
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await Future<void>.delayed(const Duration(milliseconds: 800));
+      if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) return;
+      final settings = AppSettingsController.instance;
+      if (settings.shouldAutoPromptLocalComponents) {
+        await showLocalComponentsSheet(context);
+        await settings.markLocalComponentsPromptSeen();
+      }
+    });
+  }
+
+  void _selectTab(int index) {
+    setState(() => _currentIndex = index);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: IndexedStack(
+        index: _currentIndex,
+        children: [
+          HomeView(onSeeAllDownloads: () => _selectTab(2)),
+          const ProgressView(),
+          const DownloadsView(),
+          const SettingsView(),
+        ],
+      ),
+      bottomNavigationBar: VidSnapBottomNavBar(
+        currentIndex: _currentIndex,
+        onTap: _selectTab,
+      ),
+    );
+  }
+}
