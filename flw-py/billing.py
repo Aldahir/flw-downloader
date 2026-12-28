@@ -6,6 +6,7 @@ O pagamento é feito fora da app (Multicaixa ou transferência) e confirmado por
 """
 import os
 import secrets
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import click
@@ -30,6 +31,114 @@ PLANS = [
         "30 GB de armazenamento", "Ficheiros disponíveis durante 60 dias", "Fila prioritária"]},
 ]
 BY_ID = {p["id"]: p for p in PLANS}
+
+# Limites de cada plano (iguais a server/plans.js da web). `daily: None` = sem limite diário.
+RULES = {
+    "free": {"storage_mb": 1024, "ttl_minutes": 60, "daily": 5, "hq": 1, "qr": 5},
+    "pro_base": {"storage_mb": 5 * 1024, "ttl_minutes": 30 * 24 * 60, "daily": None, "hq": None, "qr": 50},
+    "pro_plus": {"storage_mb": 15 * 1024, "ttl_minutes": 30 * 24 * 60, "daily": None, "hq": None, "qr": 150},
+    "pro_max": {"storage_mb": 30 * 1024, "ttl_minutes": 60 * 24 * 60, "daily": None, "hq": None, "qr": 500},
+}
+FREE_MAX_HEIGHT = 720  # no plano gratuito, acima disto (ou "melhor qualidade") é o download máximo do dia
+
+
+class LimitError(Exception):
+    def __init__(self, message, code, status=429):
+        super().__init__(message)
+        self.code, self.status = code, status
+
+
+def today():
+    """O dia conta na hora de Luanda (UTC+1)."""
+    return (datetime.now(timezone.utc) + timedelta(hours=1)).date()
+
+
+def plan_of(db_run, app_id):
+    row = db_run(
+        "SELECT s.plan FROM subscriptions s JOIN users u ON u.id = s.user_id "
+        "WHERE u.app_id = %s AND s.status = 'active' AND (s.renews_at IS NULL OR s.renews_at > UTC_TIMESTAMP()) "
+        "ORDER BY s.id DESC LIMIT 1", (app_id,), "one") if app_id is not None else None
+    return row["plan"] if row and row["plan"] in RULES else "free"
+
+
+def usage_of(db_run, subject):
+    row = db_run("SELECT downloads, hq FROM download_usage WHERE subject = %s AND day = %s",
+                 (subject, today()), "one")
+    return (row["downloads"], row["hq"]) if row else (0, 0)
+
+
+def _locked_usage(cur, subject, day):
+    cur.execute("INSERT IGNORE INTO download_usage (subject, day) VALUES (%s, %s)", (subject, day))
+    cur.execute("SELECT downloads, hq FROM download_usage WHERE subject = %s AND day = %s FOR UPDATE",
+                (subject, day))
+    return cur.fetchone()
+
+
+def charge(get_db, app_id, job_id, plan, hq):
+    """Conta um download do plano gratuito; a transação impede que dois pedidos usem a mesma vaga."""
+    rules = RULES[plan]
+    if rules["daily"] is None:
+        return
+    subject, day = f"u:{app_id}", today()
+    conn = get_db()
+    try:
+        conn.begin()
+        with conn.cursor() as cur:
+            used = _locked_usage(cur, subject, day)
+            if used["downloads"] >= rules["daily"]:
+                raise LimitError(f"Já fizeste os {rules['daily']} downloads gratuitos de hoje. "
+                                 "Volta amanhã ou passa para o Pro, sem limite diário.",
+                                 "daily_downloads_exceeded")
+            if hq and used["hq"] >= rules["hq"]:
+                raise LimitError("Já usaste o download em qualidade máxima de hoje. Escolhe até "
+                                 f"{FREE_MAX_HEIGHT}p, ou passa para o Pro.", "daily_hq_used")
+            cur.execute("UPDATE download_usage SET downloads = downloads + 1, hq = hq + %s "
+                        "WHERE subject = %s AND day = %s", (int(hq), subject, day))
+            cur.execute("INSERT INTO download_charges (job_id, subject, day, hq) VALUES (%s, %s, %s, %s)",
+                        (job_id, subject, day, int(hq)))
+        conn.commit()
+    except BaseException:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def refund(get_db, job_id):
+    """Devolve a vaga de um download que falhou ou foi cancelado (só uma vez)."""
+    conn = get_db()
+    try:
+        conn.begin()
+        with conn.cursor() as cur:
+            cur.execute("SELECT subject, day, hq FROM download_charges WHERE job_id = %s FOR UPDATE", (job_id,))
+            row = cur.fetchone()
+            if row:
+                cur.execute("DELETE FROM download_charges WHERE job_id = %s", (job_id,))
+                cur.execute("UPDATE download_usage SET downloads = GREATEST(0, downloads - 1), "
+                            "hq = GREATEST(0, hq - %s) WHERE subject = %s AND day = %s",
+                            (row["hq"], row["subject"], row["day"]))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def take_qr(get_db, app_id, plan):
+    """Quota diária de códigos QR pedidos ao servidor (a app cria os seus no telemóvel)."""
+    limit, subject, day = RULES[plan]["qr"], f"qr:{app_id}", today()
+    conn = get_db()
+    try:
+        conn.begin()
+        with conn.cursor() as cur:
+            if _locked_usage(cur, subject, day)["downloads"] >= limit:
+                raise LimitError(f"Atingiste os {limit} códigos QR de hoje na API.", "daily_qr_exceeded")
+            cur.execute("UPDATE download_usage SET downloads = downloads + 1 WHERE subject = %s AND day = %s",
+                        (subject, day))
+        conn.commit()
+    except BaseException:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 
 def ensure_tables(cur):
@@ -62,9 +171,22 @@ def ensure_tables(cur):
             INDEX (user_id, status)
         )
     """)
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS download_usage (
+            subject VARCHAR(80) NOT NULL, day DATE NOT NULL,
+            downloads INT NOT NULL DEFAULT 0, hq INT NOT NULL DEFAULT 0,
+            PRIMARY KEY (subject, day)
+        )
+    """)
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS download_charges (
+            job_id VARCHAR(64) NOT NULL PRIMARY KEY,
+            subject VARCHAR(80) NOT NULL, day DATE NOT NULL, hq TINYINT(1) NOT NULL DEFAULT 0
+        )
+    """)
 
 
-def register(app, require_jwt, db_run):
+def register(app, require_jwt, db_run, storage_used):
     def web_id():
         uid = g.current_user["id"]
         return db_run("SELECT id FROM users WHERE app_id = %s", (uid,), "one")["id"]
@@ -82,7 +204,20 @@ def register(app, require_jwt, db_run):
             "FROM payment_requests WHERE user_id = %s ORDER BY created_at DESC LIMIT 10", (uid,), "all")
         env = {"entity": "PAYMENT_ENTITY", "reference": "PAYMENT_REFERENCE", "iban": "PAYMENT_IBAN",
                "bank": "PAYMENT_BANK_NAME", "multicaixa": "PAYMENT_MULTICAIXA"}
+        app_id = g.current_user["id"]
+        rules = RULES[plan]
+        downloads, hq = usage_of(db_run, f"u:{app_id}")
+        limited = rules["daily"] is not None
         return jsonify({
+            "usage": {
+                "limited": limited,
+                "per_day": rules["daily"],
+                "downloads_left": max(0, rules["daily"] - downloads) if limited else None,
+                "hq_left": max(0, rules["hq"] - hq) if limited else None,
+                "max_height": FREE_MAX_HEIGHT,
+                "storage_used_mb": round(storage_used(app_id) / 1048576, 1),
+                "storage_mb": rules["storage_mb"],
+            },
             "plans": PLANS,
             "current": {"plan": plan, "label": BY_ID[plan]["label"],
                         "until": sub["renews_at"].strftime("%d/%m/%Y") if plan != "free" and sub["renews_at"] else None},

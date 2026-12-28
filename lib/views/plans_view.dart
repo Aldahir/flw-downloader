@@ -99,10 +99,27 @@ class _PlansViewState extends State<PlansView> {
     return [
       _card(
         highlight: true,
-        child: Text(
-          'O teu plano: ${current['label']}'
-          '${current['until'] != null ? ' até ${current['until']}' : ''}',
-          style: const TextStyle(fontWeight: FontWeight.w700),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'O teu plano: ${current['label']}'
+              '${current['until'] != null ? ' até ${current['until']}' : ''}',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            // Servidores antigos ainda não enviam o consumo.
+            if (data['usage'] case final Map usage) ...[
+              const SizedBox(height: 6),
+              if (usage['limited'] == true)
+                Text('Hoje restam-te ${usage['downloads_left']} de '
+                    '${usage['per_day']} downloads '
+                    '(${usage['hq_left']} acima de ${usage['max_height']}p).')
+              else
+                const Text('Downloads sem limite diário.'),
+              Text('Espaço no servidor: ${usage['storage_used_mb']} MB de '
+                  '${(usage['storage_mb'] as int) ~/ 1024} GB.'),
+            ],
+          ],
         ),
       ),
       for (final r in requests.where((r) => r['status'] != 'approved'))

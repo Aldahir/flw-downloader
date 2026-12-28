@@ -32,11 +32,14 @@ def _lock(path, create=True):
     return fd
 
 
-def enqueue(download_dir: Path, job_id: str, kind: str, args: list):
+def enqueue(download_dir: Path, job_id: str, kind: str, args: list, priority: bool = False):
     folder = download_dir / job_id
     folder.mkdir(parents=True, exist_ok=True)
     tmp = folder / (TASK + ".tmp")
     tmp.write_text(json.dumps({"kind": kind, "args": args, "attempts": 0}), encoding="utf-8")
+    if priority:  # planos pagos passam à frente: a fila é ordenada pela data do ficheiro
+        earlier = tmp.stat().st_mtime - 86400
+        os.utime(tmp, (earlier, earlier))
     tmp.replace(folder / TASK)
 
 
@@ -112,6 +115,7 @@ def main():
             os.pwrite(fd, raw, 0)
             if data["attempts"] > MAX_ATTEMPTS:
                 api.load_job(job_id)
+                api.refund_download(job_id)
                 api.save_job(job_id, {"status": "error", "error": "O servidor interrompeu este trabalho várias vezes."})
             else:
                 api.run_task(job_id, data["kind"], data["args"])

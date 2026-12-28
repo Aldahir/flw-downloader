@@ -77,14 +77,25 @@ class _VideoDownloaderViewState extends State<VideoDownloaderView> {
   /// Vídeos da playlist do link; `null` quando o link é de um só vídeo.
   List<({String url, String title})>? _entries;
   final _selected = <int>{};
-  late bool _playlistAudio = widget.isAudioMode;
+  /// Vídeo ou áudio; começa na preferência, mas muda-se neste ecrã.
+  late bool _audio = widget.isAudioMode;
+  Map<String, dynamic>? _info;
   int? _playlistHeight;
+
+  void _setAudio(bool audio) {
+    setState(() {
+      _audio = audio;
+      _apiQualities = null;
+      _selectedQualityIndex = 0;
+    });
+    if (_info != null) _applyInfo(_info!);
+  }
 
   List<QualityOption> get _qualities {
     if (_apiQualities != null && _apiQualities!.isNotEmpty) {
       return _apiQualities!;
     }
-    return widget.isAudioMode ? _defaultAudioFormats : _defaultVideoFormats;
+    return _audio ? _defaultAudioFormats : _defaultVideoFormats;
   }
 
   @override
@@ -108,6 +119,7 @@ class _VideoDownloaderViewState extends State<VideoDownloaderView> {
   /// Outro link: a informação e as qualidades anteriores já não servem.
   void _onUrlChanged() {
     if (_infoUrl == null || _urlController.text.trim() == _infoUrl) return;
+    _info = null;
     setState(() {
       _infoUrl = null;
       _mediaTitle = null;
@@ -197,7 +209,7 @@ class _VideoDownloaderViewState extends State<VideoDownloaderView> {
     final entries = _entries;
     if (entries == null || _selected.isEmpty || _downloading) return;
     setState(() => _downloading = true);
-    final type = _playlistAudio ? MediaType.audio : MediaType.video;
+    final type = _audio ? MediaType.audio : MediaType.video;
     var added = 0;
     String? error;
     for (final index in _selected.toList()..sort()) {
@@ -207,10 +219,10 @@ class _VideoDownloaderViewState extends State<VideoDownloaderView> {
         title: entry.title,
         platform: PlatformType.fromString(entry.url),
         type: type,
-        quality: _playlistAudio
+        quality: _audio
             ? 'MP3'
             : (_playlistHeight == null ? 'Melhor' : '${_playlistHeight}p'),
-        height: _playlistAudio ? null : _playlistHeight,
+        height: _audio ? null : _playlistHeight,
       );
       if (res.jobId == null) {
         error = res.message;
@@ -243,10 +255,10 @@ class _VideoDownloaderViewState extends State<VideoDownloaderView> {
             ButtonSegment(value: false, label: Text('Vídeo MP4')),
             ButtonSegment(value: true, label: Text('Áudio MP3')),
           ],
-          selected: {_playlistAudio},
-          onSelectionChanged: (v) => setState(() => _playlistAudio = v.first),
+          selected: {_audio},
+          onSelectionChanged: (v) => setState(() => _audio = v.first),
         ),
-        if (!_playlistAudio) ...[
+        if (!_audio) ...[
           const SizedBox(height: AppSpacing.sm),
           Wrap(
             spacing: AppSpacing.sm,
@@ -314,6 +326,7 @@ class _VideoDownloaderViewState extends State<VideoDownloaderView> {
   }
 
   void _applyInfo(Map<String, dynamic> info) {
+    _info = info;
     if (info['type'] == 'playlist') return _applyPlaylist(info);
     _entries = null;
     final title = (info['title'] ?? info['name'])?.toString();
@@ -339,11 +352,15 @@ class _VideoDownloaderViewState extends State<VideoDownloaderView> {
         final sizeBytes = f['filesize'] ?? f['filesize_approx'] ?? f['size'];
         final sizeMb = sizeBytes is num ? sizeBytes / (1024 * 1024) : 0.0;
 
-        if (widget.isAudioMode) {
+        if (_audio) {
           final abr = f['abr'];
           final hasVideo =
               (f['vcodec'] != null && f['vcodec'].toString() != 'none');
-          if (hasVideo || f['acodec']?.toString() == 'none') continue;
+          // O X e outros não dizem o codec: se tem altura, é vídeo.
+          if (hasVideo || f['height'] != null ||
+              f['acodec']?.toString() == 'none') {
+            continue;
+          }
           final label = abr is num ? '${abr.round()} kbps' : 'Áudio';
           if (seenKeys.add(label)) {
             parsed.add(
@@ -379,7 +396,7 @@ class _VideoDownloaderViewState extends State<VideoDownloaderView> {
           }
         }
       }
-      if (!widget.isAudioMode) {
+      if (!_audio) {
         parsed.sort((a, b) {
           final ah = int.tryParse(a.resolution.replaceAll('p', '')) ?? 0;
           final bh = int.tryParse(b.resolution.replaceAll('p', '')) ?? 0;
@@ -442,12 +459,12 @@ class _VideoDownloaderViewState extends State<VideoDownloaderView> {
       platform: _mediaTitle != null
           ? _selectedPlatform
           : PlatformType.fromString(url),
-      type: widget.isAudioMode ? MediaType.audio : MediaType.video,
+      type: _audio ? MediaType.audio : MediaType.video,
       quality: chosen.resolution,
-      height: widget.isAudioMode
+      height: _audio
           ? null
           : int.tryParse(chosen.resolution.replaceAll('p', '')),
-      formatId: widget.isAudioMode ? chosen.formatId : null,
+      formatId: _audio ? chosen.formatId : null,
     );
     if (!mounted) return;
     setState(() {
@@ -459,7 +476,7 @@ class _VideoDownloaderViewState extends State<VideoDownloaderView> {
 
   @override
   Widget build(BuildContext context) {
-    final title = widget.isAudioMode ? 'Descarregar MP3' : 'Descarregar vídeo';
+    final title = _audio ? 'Descarregar MP3' : 'Descarregar vídeo';
 
     return Scaffold(
       backgroundColor: AppColors.bgOf(context),
@@ -583,7 +600,7 @@ class _VideoDownloaderViewState extends State<VideoDownloaderView> {
                         child: Row(
                           children: [
                             MediaThumbnail(
-                              type: widget.isAudioMode
+                              type: _audio
                                   ? MediaType.audio
                                   : MediaType.video,
                               size: 62,
@@ -643,8 +660,26 @@ class _VideoDownloaderViewState extends State<VideoDownloaderView> {
                     if (_entries != null)
                       _buildPlaylist()
                     else ...[
+                      SizedBox(
+                        width: double.infinity,
+                        child: SegmentedButton<bool>(
+                          segments: const [
+                            ButtonSegment(
+                                value: false,
+                                icon: Icon(Icons.videocam_outlined),
+                                label: Text('Vídeo MP4')),
+                            ButtonSegment(
+                                value: true,
+                                icon: Icon(Icons.music_note_rounded),
+                                label: Text('Áudio MP3')),
+                          ],
+                          selected: {_audio},
+                          onSelectionChanged: (v) => _setAudio(v.first),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
                       Text(
-                        widget.isAudioMode
+                        _audio
                             ? 'Qualidade do áudio'
                             : 'Qualidade do vídeo',
                         style: Theme.of(context).textTheme.bodySmall
@@ -679,11 +714,11 @@ class _VideoDownloaderViewState extends State<VideoDownloaderView> {
                 child: GradientButton(
                   label: _downloading
                       ? 'A iniciar...'
-                      : (widget.isAudioMode
+                      : (_audio
                             ? 'Descarregar MP3'
                             : 'Descarregar vídeo'),
                   icon: Icons.download_rounded,
-                  gradient: widget.isAudioMode
+                  gradient: _audio
                       ? AppColors.audioGradient
                       : AppColors.brandGradient,
                   onPressed: _downloading ? null : _startDownload,

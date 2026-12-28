@@ -15,6 +15,7 @@ import hashlib
 import logging
 import traceback
 import threading
+import unicodedata
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache, wraps
 from pathlib import Path
@@ -443,14 +444,23 @@ def cleanup_old_downloads(max_age_hours: int = DOWNLOAD_TTL_HOURS, user_id=None)
     try:
         conn = get_db()
         with conn.cursor() as cur:
-            sql = ("SELECT id FROM download_jobs WHERE status = 'done' "
-                   "AND updated_at < (NOW() - INTERVAL %s HOUR)")
-            params = [max_age_hours]
+            sql = ("SELECT id, user_id, TIMESTAMPDIFF(MINUTE, updated_at, NOW()) AS age "
+                   "FROM download_jobs WHERE status = 'done'")
+            params = []
             if user_id is not None:
                 sql += " AND user_id = %s"
                 params.append(user_id)
             cur.execute(sql, params)
+            plans = {}
             for row in cur.fetchall():
+                uid = row["user_id"]
+                if uid not in plans:
+                    plans[uid] = billing.plan_of(_db_run, uid)
+                limit = billing.RULES[plans[uid]]["ttl_minutes"]
+                if user_id is not None:  # limpeza pedida pela própria conta
+                    limit = min(limit, max_age_hours * 60)
+                if row["age"] < limit:
+                    continue
                 shutil.rmtree(DOWNLOAD_DIR / row["id"], ignore_errors=True)
                 cur.execute("UPDATE download_jobs SET status = 'expired' WHERE id = %s", (row["id"],))
                 with jobs_lock:
@@ -469,7 +479,7 @@ def cleanup_old_downloads(max_age_hours: int = DOWNLOAD_TTL_HOURS, user_id=None)
             if not entry.is_dir() or not _is_safe_job_id(entry.name):
                 continue
             job = load_job(entry.name)
-            if job and job.get("status") in ACTIVE_STATUSES:
+            if job and job.get("status") in (*ACTIVE_STATUSES, "done"):
                 continue
             try:
                 old = entry.stat().st_mtime < cutoff
@@ -1313,6 +1323,7 @@ def api_delete_video(job_id):
         return jsonify({"error": "Tarefa não encontrada.", "job_id": job_id}), 404
     if job.get("status") in ACTIVE_STATUSES:
         cancelled_jobs.add(job_id)
+        refund_download(job_id)
     delete_job(job_id)
     return jsonify({"message": "Ficheiro e tarefa removidos com sucesso.", "job_id": job_id})
 
@@ -1397,11 +1408,46 @@ def api_info():
 
     except DownloadError as e:
         app.logger.error(f"DownloadError em /api/info ({url}): {e}")
-        return jsonify({"error": f"Falha ao obter informações: {str(e)}"}), 400
+        return jsonify({"error": f"Falha ao obter informações: {friendly_error(e)}"}), 400
+
+
+def safe_stem(title):
+    """Nome de ficheiro só em ASCII: no alojamento o processo web não abre nomes com acentos ou emojis."""
+    text = unicodedata.normalize("NFKD", title or "")
+    text = "".join(c for c in text if c.isascii() and (c.isalnum() or c in " ._-()"))
+    return " ".join(text.split())[:80].strip(" .") or "ficheiro"
+
+
+def job_file(job):
+    """O ficheiro pronto de um trabalho. Se o caminho guardado não existir, procura na pasta dele."""
+    path = Path(job.get("file_path") or "")
+    if job.get("file_path") and path.is_file():
+        return path
+    folder = DOWNLOAD_DIR / job["id"]
+    if not _is_safe_job_id(job["id"]) or not folder.is_dir():
+        return None
+    files = [f for f in folder.iterdir() if f.is_file() and not f.name.startswith(("job.json", ".", "origem."))
+             and f.suffix not in (".part", ".ytdl", ".tmp")]
+    return max(files, key=lambda f: f.stat().st_size, default=None)
 
 
 class JobCancelled(Exception):
     pass
+
+
+def friendly_error(error):
+    """Explica em português as falhas mais comuns do yt-dlp."""
+    text = ANSI_RE.sub("", str(error))
+    for marker, message in (
+        ("DRM", "Este serviço (como o Spotify) protege os ficheiros contra cópia e não permite descarregar."),
+        ("No video could be found", "Esta publicação não tem vídeo."),
+        ("Unsupported URL", "Este link não é suportado."),
+        ("not a bot", "O YouTube pediu confirmação ao servidor. Tenta mais tarde."),
+        ("logged-in", "Este site só mostra o conteúdo a quem tem sessão iniciada."),
+    ):
+        if marker in text:
+            return message
+    return text
 
 
 def build_format(mode, height, format_id, has_ffmpeg):
@@ -1430,6 +1476,36 @@ def queue_full(user_id):
     if active < MAX_QUEUE:
         return None
     return jsonify({"error": f"A fila está cheia: no máximo {MAX_QUEUE} downloads de cada vez."}), 429
+
+
+def storage_used(app_id):
+    """Bytes que os ficheiros prontos desta conta ocupam no servidor."""
+    total = 0
+    for job in list_jobs_for_user(app_id):
+        if job["status"] == "done" and _is_safe_job_id(job["id"]):
+            for f in (DOWNLOAD_DIR / job["id"]).glob("*"):
+                if f.is_file() and not f.name.startswith(("job.json", ".")):
+                    total += f.stat().st_size
+    return total
+
+
+def storage_full(plan):
+    limit = billing.RULES[plan]["storage_mb"]
+    if storage_used(g.current_user["id"]) < limit * 1048576:
+        return None
+    return jsonify({"error": f"O teu espaço no servidor ({limit // 1024} GB) está cheio. "
+                             "Apaga ficheiros ou espera que expirem.", "code": "storage_full"}), 413
+
+
+def limit_response(e):
+    return jsonify({"error": str(e), "code": e.code}), e.status
+
+
+def refund_download(job_id):
+    try:
+        billing.refund(get_db, job_id)
+    except Exception:
+        app.logger.exception(f"Não foi possível devolver o crédito do job {job_id}")
 
 
 def run_download(*args):
@@ -1523,6 +1599,13 @@ def _run_download(job_id, url, mode="video", height=None, format_id=None, is_pla
         if not files:
             raise RuntimeError("Nenhum ficheiro foi gerado.")
 
+        for i, f in enumerate(files):
+            clean = f.with_name(safe_stem(f.stem) + f.suffix)
+            if clean != f and clean.exists():
+                clean = f.with_name(f"{safe_stem(f.stem)} ({i + 1}){f.suffix}")
+            if clean != f:
+                files[i] = f.rename(clean)
+
         save_job(job_id, {
             "status": "done",
             "percent": 100,
@@ -1536,21 +1619,22 @@ def _run_download(job_id, url, mode="video", height=None, format_id=None, is_pla
             "error": None,
         })
     except Exception as e:
+        refund_download(job_id)
         if is_cancelled(job_id):
             delete_job(job_id)
         else:
             app.logger.error(f"Erro no job {job_id} ({url}):\n{traceback.format_exc()}")
-            save_job(job_id, {"status": "error", "error": ANSI_RE.sub("", str(e))})
+            save_job(job_id, {"status": "error", "error": friendly_error(e)})
     finally:
         if is_cancelled(job_id):
             delete_job(job_id)
             cancelled_jobs.discard(job_id)
 
 
-def start_job(job_id: str, kind: str, args: list):
+def start_job(job_id: str, kind: str, args: list, priority: bool = False):
     """Lança um download ('download') ou uma conversão ('convert')."""
     if MULTIPROCESS:
-        workers.enqueue(DOWNLOAD_DIR, job_id, kind, args)
+        workers.enqueue(DOWNLOAD_DIR, job_id, kind, args, priority)
         workers.kick(DOWNLOAD_DIR, MAX_PARALLEL)
     else:
         threading.Thread(target=run_task, args=(job_id, kind, args), daemon=True).start()
@@ -1583,8 +1667,19 @@ def api_download():
         return jsonify({"error": "Informe um link válido (http:// ou https://)."}), 400
     if full := queue_full(g.current_user["id"]):
         return full
+    plan = billing.plan_of(_db_run, g.current_user["id"])
+    if full := storage_full(plan):
+        return full
+    if is_playlist and billing.RULES[plan]["daily"] is not None:
+        return jsonify({"error": "No plano gratuito, escolhe os vídeos da playlist um a um.",
+                        "code": "playlist_pro"}), 403
 
     job_id = uuid.uuid4().hex
+    hq = mode != "audio" and (not height or height > billing.FREE_MAX_HEIGHT)
+    try:
+        billing.charge(get_db, g.current_user["id"], job_id, plan, hq)
+    except billing.LimitError as e:
+        return limit_response(e)
     save_job(job_id, initial={
         "id": job_id,
         "user_id": g.current_user["id"],
@@ -1599,7 +1694,7 @@ def api_download():
         "created_at": datetime.now(timezone.utc).isoformat(),
     })
 
-    start_job(job_id, "download", [url, mode, height, format_id, is_playlist])
+    start_job(job_id, "download", [url, mode, height, format_id, is_playlist], plan != "free")
 
     return jsonify({"job_id": job_id})
 
@@ -1640,7 +1735,7 @@ def _duration(source, safety):
 
 def run_convert(job_id, source: Path, title: str, remove_source: bool):
     job_folder = DOWNLOAD_DIR / job_id
-    target = job_folder / (re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", title)[:80].strip() + ".mp3")
+    target = job_folder / (safe_stem(title) + ".mp3")
     safety = ["-protocol_whitelist", "file", "-format_whitelist", SAFE_INPUT_FORMATS]
     try:
         with download_slots:
@@ -1686,6 +1781,9 @@ def api_convert_mp3():
         return jsonify({"error": "O ficheiro é demasiado grande (máximo 1 GB)."}), 413
     if full := queue_full(g.current_user["id"]):
         return full
+    plan = billing.plan_of(_db_run, g.current_user["id"])
+    if full := storage_full(plan):
+        return full
     upload = request.files.get("file")
     data = {} if upload else (request.get_json(silent=True) or {})
     job_id = uuid.uuid4().hex
@@ -1697,8 +1795,8 @@ def api_convert_mp3():
         upload.save(source)
     else:
         original = owned_job(str(data.get("job_id") or ""))
-        source = Path((original or {}).get("file_path") or "")
-        if not original or not source.is_file():
+        source = job_file(original) if original else None
+        if not source:
             return jsonify({"error": "O ficheiro já não está no servidor."}), 404
         title = original.get("title") or source.stem
     save_job(job_id, initial={
@@ -1706,7 +1804,7 @@ def api_convert_mp3():
         "format_id": "bestaudio/best", "status": "queued", "percent": 0, "speed": "", "eta": "",
         "files": [], "error": None, "created_at": datetime.now(timezone.utc).isoformat(),
     })
-    start_job(job_id, "convert", [str(source), title, bool(upload)])
+    start_job(job_id, "convert", [str(source), title, bool(upload)], plan != "free")
     return jsonify({"job_id": job_id})
 
 
@@ -1748,9 +1846,11 @@ def api_file(job_id):
     if not job or job.get("status") != "done":
         return jsonify({"error": "Ficheiro não disponível no servidor."}), 404
 
-    file_path = job.get("file_path")
-    if file_path and Path(file_path).is_file():
-        return send_file(Path(file_path), as_attachment=True, conditional=True)
+    if found := job_file(job):
+        return send_file(found, as_attachment=True, conditional=True,
+                         download_name=safe_stem(found.stem) + found.suffix)
+    app.logger.warning(f"Ficheiro em falta no job {job_id}: {job.get('file_path')!r}")
+    refund_download(job_id)  # não chegou a ser entregue: não conta no limite
     return jsonify({"error": "O ficheiro já não existe no servidor."}), 404
 
 
@@ -1769,6 +1869,10 @@ def api_qrcode():
         return jsonify({"error": "Informe o texto ou link para o QR Code."}), 400
     if fmt not in ("png", "svg"):
         return jsonify({"error": "Formato inválido. Use 'png' ou 'svg'."}), 400
+    try:
+        billing.take_qr(get_db, g.current_user["id"], billing.plan_of(_db_run, g.current_user["id"]))
+    except billing.LimitError as e:
+        return limit_response(e)
 
     buf = io.BytesIO()
 
@@ -1811,19 +1915,20 @@ def reset_password_command(email, password):
     click.echo("Palavra-passe atualizada.")
 
 
-billing.register(app, require_jwt, _db_run)
+billing.register(app, require_jwt, _db_run, storage_used)
 
 # Inicializa tabelas + utilizador demo no arranque (não derruba o app se DB estiver offline)
 if not IN_WORKER:
     init_db_and_demo_user()
-_cleanup_pid = None
+_cleaned = (None, 0.0)  # (processo, quando)
 
 
 def start_cleanup():
-    """Uma limpeza por processo."""
-    global _cleanup_pid
-    if _cleanup_pid != os.getpid():
-        _cleanup_pid = os.getpid()
+    """Uma limpeza por processo, repetida de dez em dez minutos enquanto houver pedidos."""
+    global _cleaned
+    pid, at = _cleaned
+    if pid != os.getpid() or time.monotonic() - at > 600:
+        _cleaned = (os.getpid(), time.monotonic())
         threading.Thread(target=cleanup_old_downloads, daemon=True).start()
 
 
@@ -1847,6 +1952,7 @@ elif MULTIPROCESS:
     app.before_request(resume_jobs)
 else:
     start_cleanup()
+    app.before_request(start_cleanup)
 
 if __name__ == "__main__":
     debug_mode = os.getenv("FLASK_DEBUG", "0") == "1"
