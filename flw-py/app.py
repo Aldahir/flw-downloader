@@ -36,10 +36,14 @@ import qrcode.image.svg
 import yt_dlp
 from yt_dlp.utils import DownloadError
 
-import adminpanel
+import appapi
 import billing
 import mailer
+import panel
+import scheduler
+import store
 import workers
+from panel import site
 
 load_dotenv()
 
@@ -842,7 +846,12 @@ def get_base_opts():
 # --- Rotas Públicas ---
 @app.route("/")
 def index():
-    return render_template("index.html")
+    try:
+        data = site.context(_db_run)
+    except pymysql.err.MySQLError:  # a documentação continua visível sem base
+        data = {"site": store.DEFAULTS["site"], "pages": [], "styles": [], "scripts": [],
+                "sidebar_links": [], "footer_links": [], "ads": {}}
+    return render_template("index.html", **data)
 
 
 @lru_cache(maxsize=None)
@@ -921,6 +930,15 @@ def api_health():
 
 
 # --- Autenticação e Chaves de API (1 ano) ---
+def _setting(name, default):
+    """Valor guardado na administração; sem nada guardado, o do .env ou do código."""
+    try:
+        row = _db_run("SELECT v FROM app_settings WHERE k = 'security'", (), "one")
+        return int(json.loads(row["v"])[name]) if row else default
+    except (pymysql.err.MySQLError, KeyError, ValueError):
+        return default
+
+
 # Alto de propósito: nas redes móveis muitas pessoas partilham o mesmo endereço.
 REGISTER_MAX_PER_HOUR = int(os.getenv("REGISTER_MAX_PER_HOUR") or 10)
 
@@ -933,7 +951,7 @@ def register_allowed():
         _db_run("DELETE FROM register_attempts WHERE at_ms < %s", (since,))
         _db_run("INSERT INTO register_attempts (ip_hash, at_ms) VALUES (%s, %s)", (ip, since + 3_600_000))
         count = _db_run("SELECT COUNT(*) AS n FROM register_attempts WHERE ip_hash = %s", (ip,), "one")["n"]
-        if count <= REGISTER_MAX_PER_HOUR:
+        if count <= _setting("app_register_per_hour", REGISTER_MAX_PER_HOUR):
             return True
         # A tentativa recusada não prolonga o bloqueio.
         _db_run("DELETE FROM register_attempts WHERE ip_hash = %s ORDER BY id DESC LIMIT 1", (ip,))
@@ -970,6 +988,11 @@ def api_register():
         conn.close()
 
     token, jti, expires_at = create_one_year_token(user_id, email, label="Chave inicial (registo)")
+    welcome = store.get(_db_run, "automations")["welcome"]
+    if welcome["on"]:
+        app_id = _db_run("SELECT app_id FROM users WHERE id = (SELECT id FROM users WHERE email = %s)",
+                         (email,), "one")["app_id"]
+        scheduler.notify(_db_run, welcome["title"], welcome["body"], "user", app_id, dedupe=f"welcome:{app_id}")
     mailer.send(_db_run, email, "welcome", {"name": name[:60]})
     return jsonify({
         "message": "Conta criada e chave API de 1 ano emitida.",
@@ -993,10 +1016,11 @@ def api_login():
 
     attempt_key = (email, request.remote_addr)
     now = time.monotonic()
+    max_failures = _setting("app_login_failures", LOGIN_MAX_FAILURES)
     with jobs_lock:
         recent = [t for t in login_failures.get(attempt_key, []) if now - t < LOGIN_WINDOW_SECONDS]
         login_failures[attempt_key] = recent
-    if len(recent) >= LOGIN_MAX_FAILURES:
+    if len(recent) >= max_failures:
         minutes = int((LOGIN_WINDOW_SECONDS - (now - recent[0])) // 60) + 1
         return jsonify({"error": f"Demasiadas tentativas. Tenta de novo dentro de {minutes} min."}), 429
 
@@ -1343,6 +1367,8 @@ def api_delete_me():
             cancelled_jobs.add(job["id"])
         delete_job(job["id"])
     billing.forget(_db_run, _db_run("SELECT id FROM users WHERE app_id = %s", (uid,), "one")["id"])
+    for table in ("user_questions", "notification_reads"):
+        _db_run(f"DELETE FROM {table} WHERE user_id = %s", (uid,))
     _db_run("DELETE FROM users WHERE app_id = %s", (uid,))
     mailer.send(_db_run, g.current_user["email"], "account_deleted")
     return jsonify({"message": "Conta eliminada."})
@@ -1456,6 +1482,9 @@ def api_info():
     if not url or not is_valid_http_url(url):
         return jsonify({"error": "Informe um link válido (http:// ou https://)."}), 400
 
+    if reason := appapi.blocked_reason(_db_run, url):
+        return jsonify({"error": reason, "code": "blocked"}), 403
+
     opts = get_base_opts()
     opts.update({
         "skip_download": True,
@@ -1468,6 +1497,9 @@ def api_info():
             if not info:
                 return jsonify({"error": "Não foi possível extrair informações deste link."}), 400
             info = ydl.sanitize_info(info)
+
+        if reason := appapi.blocked_reason(_db_run, url, info.get("title") or ""):
+            return jsonify({"error": reason, "code": "blocked"}), 403
 
         # Playlist ou canal
         if info.get("_type") == "playlist" or "entries" in info:
@@ -1730,6 +1762,7 @@ def start_job(job_id: str, kind: str, args: list, priority: bool = False):
 def run_task(job_id: str, kind: str, args: list):
     if IN_WORKER and not load_job(job_id):
         return
+    billing.load(_db_run)  # os processos de trabalho não passam pelo before_request
     if kind == "download":
         run_download(job_id, *args)
     else:
@@ -1752,6 +1785,8 @@ def api_download():
 
     if not url or not is_valid_http_url(url):
         return jsonify({"error": "Informe um link válido (http:// ou https://)."}), 400
+    if reason := appapi.blocked_reason(_db_run, url):
+        return jsonify({"error": reason, "code": "blocked"}), 403
     if full := queue_full(g.current_user["id"]):
         return full
     plan = billing.plan_of(_db_run, g.current_user["id"])
@@ -2013,12 +2048,27 @@ def _server_health():
     return [("Versão do yt-dlp", yt_dlp.version.__version__), ("Espaço livre no disco", free)]
 
 
-adminpanel.register(app, _db_run, JWT_SECRET, _server_health)
+def cookie_target():
+    """Onde guardar um cookies.txt novo: o que está a ser usado, ou o ficheiro por omissão."""
+    return resolve_cookie_file() or BASE_DIR / "cookies.txt"
+
+
+app.config["USAGE_SALT"] = hashlib.sha256(f"usage:{JWT_SECRET}".encode()).digest()
+panel.register(app, _db_run, get_db, JWT_SECRET, _server_health, cookie_target)
+appapi.register(app, require_jwt, _db_run, _password_matches, cookie_target)
 
 # Inicializa tabelas + utilizador demo no arranque (não derruba o app se DB estiver offline)
 if not IN_WORKER:
     init_db_and_demo_user()
 _cleaned = (None, 0.0)  # (processo, quando)
+
+
+def _background_scheduler():
+    """Reserva para quando não há cron: corre junto com a limpeza."""
+    try:
+        scheduler.run(_db_run, get_db)
+    except Exception:
+        app.logger.exception("Falhou o agendador")
 
 
 def start_cleanup():
@@ -2028,6 +2078,7 @@ def start_cleanup():
     if pid != os.getpid() or time.monotonic() - at > 600:
         _cleaned = (os.getpid(), time.monotonic())
         threading.Thread(target=cleanup_old_downloads, daemon=True).start()
+        threading.Thread(target=_background_scheduler, daemon=True).start()
 
 
 _kicked_at = 0.0

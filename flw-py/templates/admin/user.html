@@ -1,0 +1,61 @@
+{% extends "admin/layout.html" %}
+{% block title %}{{ user.name }}{% endblock %}
+{% block content %}
+{% macro act(action, label, style='', confirm='Confirmas?') %}
+<form class="inline" method="post" action="{{ url_for('admin.user_action') }}" data-confirm="{{ confirm }}">{{ token() }}
+  <input type="hidden" name="uid" value="{{ user.app_id }}"><button class="btn small {{ style }}" name="action" value="{{ action }}">{{ label }}</button></form>
+{% endmacro %}
+<p><a href="{{ url_for('admin.users') }}">← Utilizadores</a></p>
+<div class="cards">
+  <div class="card">Email<strong style="font-size:0.95rem" class="wrap">{{ user.email }}</strong></div>
+  <div class="card">Plano<strong>{{ plan.label }}</strong></div>
+  <div class="card">Downloads hoje<strong>{{ today }}</strong></div>
+  <div class="card">Sessões abertas<strong>{{ sessions }}</strong></div>
+  <div class="card">Estado<strong>{{ {'active': 'Ativa', 'deactivated': 'Bloqueada', 'pending': 'Por ativar'}[user.status] }}</strong>{{ user.blocked_reason }}</div>
+</div>
+
+<h2>Verificação de identidade</h2>
+<div class="panel">
+{% if verified %}<span class="badge success">Identidade confirmada</span>
+{% elif questions %}
+  <p>Pede à pessoa as respostas e escreve-as tal como as disser.</p>
+  <form method="post" action="{{ url_for('admin.user_verify', uid=user.app_id) }}">{{ token() }}
+    {% for q in questions %}<label class="block">{{ q }}<input name="a{{ loop.index }}" autocomplete="off" required></label>{% endfor %}
+    <button class="btn info small">Verificar</button></form>
+{% else %}<span class="badge warning">Sem perguntas definidas</span> A pessoa pode defini-las na app, em Conta e Segurança.{% endif %}
+</div>
+
+<h2>Ações</h2>
+<div class="panel">
+  {{ act('reset', 'Repor limite de hoje') }}
+  {{ act('logout', 'Terminar sessões', 'warning') }}
+  {% if user.status == 'deactivated' %}{{ act('unblock', 'Desbloquear', 'success') }}{% endif %}
+  {% if plan.id != 'free' %}{{ act('cancel_plan', 'Cancelar plano', 'warning') }}{% endif %}
+  <form class="inline" method="post" action="{{ url_for('admin.user_action') }}" data-confirm="Ativar o plano escolhido?">{{ token() }}
+    <input type="hidden" name="uid" value="{{ user.app_id }}">
+    <select name="plan" aria-label="Plano">{% for p in plans %}<option value="{{ p.id }}">{{ p.label }}</option>{% endfor %}</select>
+    <input type="number" name="days" value="30" min="1" max="730" aria-label="Dias" style="width:90px">
+    <button class="btn small" name="action" value="grant">Dar plano</button></form>
+  {% if user.status == 'active' %}
+  <form class="inline" method="post" action="{{ url_for('admin.user_action') }}" data-confirm="Bloquear esta conta?">{{ token() }}
+    <input type="hidden" name="uid" value="{{ user.app_id }}"><input name="reason" placeholder="Motivo do bloqueio" maxlength="200">
+    <button class="btn danger small" name="action" value="block">Bloquear</button></form>{% endif %}
+  <h3 style="margin-top:16px">Ações que exigem identidade confirmada</h3>
+  <form method="post" action="{{ url_for('admin.user_action') }}" data-confirm="Confirmas esta ação sobre a conta?">{{ token() }}
+    <input type="hidden" name="uid" value="{{ user.app_id }}">
+    <div class="fields">
+      <label>Novo email <input type="email" name="email"></label>
+      {% if admin.role == 'owner' and not verified %}<label>Motivo para avançar sem verificação <input name="reason" maxlength="200"></label>{% endif %}
+    </div>
+    <button class="btn info small" name="action" value="email">Mudar email</button>
+    <button class="btn warning small" name="action" value="reset_password">Forçar nova palavra-passe</button>
+    <button class="btn danger small" name="action" value="delete">Eliminar conta</button>
+  </form>
+</div>
+
+<div class="grid">
+<div><h2>Downloads</h2><table class="doc-table">{% for j in jobs %}<tr><td class="wrap">{{ (j.title or j.url or '—')[:70] }}<br><small>{{ j.created_at.strftime('%d/%m %H:%M') }} · {{ j.status }}</small></td></tr>{% else %}<tr><td>Sem downloads.</td></tr>{% endfor %}</table></div>
+<div><h2>Pagamentos</h2><table class="doc-table">{% for p in payments %}<tr><td>{{ p.reference }} · {{ p.item_id }} · {{ p.amount_kz }} Kz<br><small>{{ p.status }}</small></td></tr>{% else %}<tr><td>Sem pagamentos.</td></tr>{% endfor %}</table></div>
+<div><h2>Mensagens</h2><table class="doc-table">{% for m in messages %}<tr><td>FLW-{{ '%05d' % m.id }} · {{ m.subject }}<br><small>{{ m.kind }} · {{ m.status }}</small></td></tr>{% else %}<tr><td>Sem mensagens.</td></tr>{% endfor %}</table></div>
+</div>
+{% endblock %}

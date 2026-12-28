@@ -1,0 +1,36 @@
+{% extends "admin/layout.html" %}
+{% block title %}Planos e bónus{% endblock %}
+{% block content %}
+{% macro plan_form(p) %}
+<form method="post" action="{{ url_for('admin.plan_save') }}" class="panel" data-confirm="Guardar este plano? Vale de imediato para todos os utilizadores dele.">{{ token() }}
+  <h3>{{ p.label if p else 'Novo plano' }} {% if p and not p.active %}<span class="badge warning">Fora de venda</span>{% endif %}</h3>
+  <div class="fields">
+    <label>Identificador <input name="id" value="{{ p.id if p }}" {{ 'readonly' if p }} required pattern="[a-z][a-z0-9_]{1,19}"></label>
+    <label>Nome <input name="label" value="{{ p.label if p }}" required></label>
+    <label>Preço (Kz) <input type="number" name="price" min="0" value="{{ p.price if p else 1000 }}"></label>
+    <label>Validade (dias) <input type="number" name="days" min="1" value="{{ p.days if p else 30 }}" required></label>
+    <label>Armazenamento (MB) <input type="number" name="storage_mb" min="1" value="{{ p.storage_mb if p else 5120 }}" required></label>
+    <label>Ficheiros guardados (minutos) <input type="number" name="ttl_minutes" min="1" value="{{ p.ttl_minutes if p else 43200 }}" required></label>
+    <label>Downloads por dia (vazio = sem limite) <input type="number" name="daily" min="0" value="{{ p.daily if p and p.daily is not none }}"></label>
+    <label>Em alta qualidade por dia (vazio = sem limite) <input type="number" name="hq" min="0" value="{{ p.hq if p and p.hq is not none }}"></label>
+    <label>Códigos QR por dia <input type="number" name="qr" min="0" value="{{ p.qr if p else 50 }}" required></label>
+  </div>
+  <label class="block">Vantagens (uma por linha)<textarea name="benefits" rows="4">{{ p.benefits|join('\n') if p }}</textarea></label>
+  <label class="check"><input type="checkbox" name="active" value="1" {{ 'checked' if not p or p.active }}> À venda</label>
+  <label class="check"><input type="checkbox" name="popular" value="1" {{ 'checked' if p and p.popular }}> Destacar como popular</label>
+  <button class="btn small">Guardar plano</button>
+</form>
+{% endmacro %}
+<h2>Bónus por transcrever</h2>
+<form method="post" action="{{ url_for('admin.reward_save') }}" class="panel">{{ token() }}
+  <div class="fields">
+    <label>Valor do bónus (Kz) <input type="number" name="amount_kz" min="0" max="1000000" value="{{ reward.amount_kz }}" required></label>
+    <label>Transcrições necessárias <input type="number" name="goal" min="1" max="1000" value="{{ reward.goal }}" required></label>
+  </div>
+  <label class="check"><input type="checkbox" name="enabled" value="1" {{ 'checked' if reward.enabled }}> Bónus ativo</label>
+  <button class="btn small">Guardar bónus</button>
+</form>
+<h2>Planos</h2>
+<div class="notice info">A app web partilha a base de dados mas tem a sua própria lista de planos: um plano novo criado aqui só existe nesta API.</div>
+<div class="grid">{% for p in plans %}{{ plan_form(p) }}{% endfor %}{{ plan_form(None) }}</div>
+{% endblock %}

@@ -47,6 +47,7 @@ class ApiService {
         headers: {
           if (responseType == ResponseType.json) 'Accept': 'application/json',
           if (includeAuth && token.isNotEmpty) 'Authorization': 'Bearer $token',
+          'X-FLW-Platform': Platform.operatingSystem,
         },
       ),
     );
@@ -170,6 +171,25 @@ class ApiService {
       return (ok: false, message: _extractError(e));
     }
   }
+
+  /// Leitura simples; `null` quando não há ligação ou o pedido é recusado.
+  Future<Map<String, dynamic>?> getJson(String path) async {
+    try {
+      final res = await _client().get<Map<String, dynamic>>(path);
+      return res.data;
+    } on DioException {
+      return null;
+    }
+  }
+
+  /// Envio sem resposta a mostrar (métricas, avisos lidos, cliques).
+  Future<bool> postJson(String path, Map<String, dynamic> body) async =>
+      (await _action(() => _client().post<dynamic>(path, data: body))).ok;
+
+  Future<ActionResult> saveQuestions(
+          String password, List<Map<String, dynamic>> items) =>
+      _action(() => _client().put<dynamic>('/api/account/questions',
+          data: {'password': password, 'items': items}));
 
   Future<ActionResult> updateMe(
           {required String name, required String email, String? password}) =>

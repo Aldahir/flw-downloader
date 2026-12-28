@@ -1,0 +1,7 @@
+{% extends "admin/layout.html" %}
+{% block title %}Registo de atividade{% endblock %}
+{% block content %}
+<div class="scroll"><table class="doc-table"><tr><th>Quando</th><th>Quem</th><th>Ação</th><th>Detalhe</th></tr>
+{% for r in rows %}<tr><td>{{ local(r.at).strftime('%d/%m %H:%M:%S') }}</td><td>{{ r.actor }}</td><td>{{ r.action }}</td><td class="wrap">{{ r.detail }}</td></tr>
+{% else %}<tr><td colspan="4">Sem registos.</td></tr>{% endfor %}</table></div>
+{% endblock %}

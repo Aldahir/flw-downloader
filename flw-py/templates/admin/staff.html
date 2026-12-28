@@ -1,0 +1,35 @@
+{% extends "admin/layout.html" %}
+{% block title %}Equipa e papéis{% endblock %}
+{% block content %}
+<h2>Membros</h2>
+<div class="scroll"><table class="doc-table">
+<tr><th>Membro</th><th>Última entrada</th><th>Papel e estado</th></tr>
+{% for m in rows %}<tr><td>{{ m.name }}<br><small>{{ m.email }}</small></td>
+<td>{{ local(m.last_login_at).strftime('%d/%m/%Y %H:%M') if m.last_login_at else 'Nunca' }}</td>
+<td><form class="inline" method="post" action="{{ url_for('admin.staff_save') }}">{{ token() }}<input type="hidden" name="id" value="{{ m.id }}">
+<select name="role" aria-label="Papel">{% for key, label in roles.items() %}<option value="{{ key }}" {{ 'selected' if m.role == key }}>{{ label }}</option>{% endfor %}</select>
+<label class="check"><input type="checkbox" name="active" value="1" {{ 'checked' if m.active }}> Ativo</label>
+<input type="password" name="password" placeholder="Nova palavra-passe (opcional)" autocomplete="new-password">
+<button class="btn small">Guardar</button></form></td></tr>
+{% else %}<tr><td colspan="3">Só existe o proprietário.</td></tr>{% endfor %}
+</table></div>
+<h2>Novo membro</h2>
+<form method="post" action="{{ url_for('admin.staff_save') }}" class="panel">{{ token() }}
+  <div class="fields">
+    <label>Nome <input name="name" required></label>
+    <label>Email <input type="email" name="email" required></label>
+    <label>Palavra-passe (mín. {{ minimum }}) <input type="password" name="password" minlength="{{ minimum }}" autocomplete="new-password" required></label>
+    <label>Papel <select name="role">{% for key, label in roles.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>
+  </div>
+  <button class="btn small">Criar membro</button>
+</form>
+<h2>Privilégios por papel</h2>
+<form method="post" action="{{ url_for('admin.staff_roles') }}">{{ token() }}
+<div class="scroll"><table class="doc-table">
+<tr><th>Área</th>{% for key, label in roles.items() %}<th>{{ label }}</th>{% endfor %}</tr>
+{% for perm, name in permissions.items() %}<tr><td>{{ name }}</td>{% for role in roles %}<td><input type="checkbox" name="{{ role }}:{{ perm }}" value="1" aria-label="{{ name }} — {{ roles[role] }}" {{ 'checked' if perm in matrix.get(role, []) }}></td>{% endfor %}</tr>{% endfor %}
+</table></div>
+<p class="session">Equipa, segurança e registo de atividade são sempre só do proprietário.</p>
+<button class="btn">Guardar privilégios</button>
+</form>
+{% endblock %}

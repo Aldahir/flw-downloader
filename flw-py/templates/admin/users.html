@@ -1,0 +1,19 @@
+{% extends "admin/layout.html" %}
+{% block title %}Utilizadores{% endblock %}
+{% block content %}
+<form method="get" class="inline">
+  <input name="q" value="{{ q }}" placeholder="Nome ou email" aria-label="Procurar">
+  <select name="status" aria-label="Estado">{% for key, label in [('', 'Todos'), ('active', 'Ativos'), ('deactivated', 'Bloqueados'), ('pending', 'Por ativar')] %}
+    <option value="{{ key }}" {{ 'selected' if status == key }}>{{ label }}</option>{% endfor %}</select>
+  <button class="btn">Procurar</button>
+</form>
+<p class="session">{{ total }} conta(s)</p>
+<div class="scroll"><table class="doc-table">
+<tr><th>Conta</th><th>Plano</th><th>Estado</th><th>Criada</th><th></th></tr>
+{% for u in rows %}<tr><td>{{ u.name }}<br><small>{{ u.email }}</small></td><td>{{ u.plan_label }}</td>
+<td><span class="badge {{ 'success' if u.status == 'active' else 'error' if u.status == 'deactivated' else 'warning' }}">{{ {'active': 'Ativa', 'deactivated': 'Bloqueada', 'pending': 'Por ativar'}[u.status] }}</span></td>
+<td>{{ u.created_at.strftime('%d/%m/%Y') }}</td><td><a href="{{ url_for('admin.user_detail', uid=u.app_id) }}">Gerir</a></td></tr>
+{% else %}<tr><td colspan="5">Nenhum utilizador.</td></tr>{% endfor %}
+</table></div>
+{% if pages > 1 %}<div class="tabs">{% for n in range(1, pages + 1) %}<a href="{{ url_for('admin.users', q=q, status=status, page=n) }}" class="{{ 'on' if n == page_number }}">{{ n }}</a>{% endfor %}</div>{% endif %}
+{% endblock %}

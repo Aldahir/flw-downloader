@@ -4,6 +4,7 @@ O pagamento é feito fora da app (Multicaixa ou transferência) e confirmado por
     flask --app app payments                  # pedidos à espera
     flask --app app approve-payment FLW-XXXXXX
 """
+import copy
 import os
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -13,6 +14,7 @@ import click
 from flask import g, jsonify, request
 
 import mailer
+import store
 
 PROOFS_DIR = Path(__file__).parent / "uploads" / "proofs"
 PROOF_TYPES = {b"\xff\xd8\xff": "jpg", b"\x89PNG": "png", b"%PDF": "pdf"}
@@ -40,6 +42,28 @@ RULES = {
     "pro_max": {"storage_mb": 30 * 1024, "ttl_minutes": 60 * 24 * 60, "daily": None, "hq": None, "qr": 500},
 }
 FREE_MAX_HEIGHT = 720  # no plano gratuito, acima disto (ou "melhor qualidade") é o download máximo do dia
+DEFAULT_DAYS = 30
+
+# Os planos acima são o ponto de partida; a administração pode editá-los (chave `plans` das definições).
+_DEFAULTS = [{**p, **RULES[p["id"]], "days": DEFAULT_DAYS, "active": True} for p in PLANS]
+_DAYS = {}
+
+
+def catalogue(db_run):
+    """Todos os planos, incluindo os retirados de venda, com os limites de cada um."""
+    return store.get(db_run, "plans") or copy.deepcopy(_DEFAULTS)
+
+
+def load(db_run):
+    """Atualiza PLANS, BY_ID e RULES com o que está guardado. Barato: as definições têm cache."""
+    plans = store.get(db_run, "plans")
+    if not plans:  # nada editado na administração: valem os planos deste ficheiro
+        return
+    PLANS[:] = [{k: p[k] for k in ("id", "label", "price", "popular", "benefits")} for p in plans if p["active"]]
+    for plan in plans:  # um plano retirado continua a valer para quem já o tem
+        BY_ID[plan["id"]] = {k: plan[k] for k in ("id", "label", "price", "popular", "benefits")}
+        RULES[plan["id"]] = {k: plan[k] for k in ("storage_mb", "ttl_minutes", "daily", "hq", "qr")}
+        _DAYS[plan["id"]] = plan["days"]
 
 
 class LimitError(Exception):
@@ -186,10 +210,11 @@ def ensure_tables(cur):
     """)
 
 
-def activate(db_run, user_id, plan):
-    """Ativa um plano por 30 dias. `user_id` é o `users.id` (partilhado com a web)."""
+def activate(db_run, user_id, plan, days=None):
+    """Ativa um plano. `user_id` é o `users.id` (partilhado com a web)."""
     db_run("INSERT INTO subscriptions (user_id, plan, renews_at) "
-           "VALUES (%s, %s, UTC_TIMESTAMP(3) + INTERVAL 30 DAY)", (user_id, plan))
+           "VALUES (%s, %s, UTC_TIMESTAMP(3) + INTERVAL %s DAY)",
+           (user_id, plan, int(days or _DAYS.get(plan, DEFAULT_DAYS))))
 
 
 def forget(db_run, user_id):
@@ -263,7 +288,8 @@ def register(app, require_jwt, db_run, storage_used):
     @app.route("/api/billing/payments", methods=["POST"])
     @require_jwt
     def api_billing_request():
-        plan = BY_ID.get((request.get_json(silent=True) or {}).get("plan"))
+        wanted = (request.get_json(silent=True) or {}).get("plan")
+        plan = next((p for p in PLANS if p["id"] == wanted), None)  # só planos à venda
         if not plan or not plan["price"]:
             return jsonify({"error": "Escolhe um plano pago."}), 400
         uid = web_id()

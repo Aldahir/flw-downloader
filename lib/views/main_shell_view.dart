@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../controllers/app_settings_controller.dart';
+import '../services/app_content.dart';
 import '../services/platform_bridge.dart';
 import '../widgets/bottom_nav_bar.dart';
 import '../widgets/local_components_sheet.dart';
@@ -17,12 +18,17 @@ class MainShellView extends StatefulWidget {
   State<MainShellView> createState() => _MainShellViewState();
 }
 
-class _MainShellViewState extends State<MainShellView> {
+class _MainShellViewState extends State<MainShellView>
+    with WidgetsBindingObserver {
+  static const _screens = ['home', 'progress', 'downloads', 'settings'];
+
   int _currentIndex = 0;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    AppContent.instance.refresh();
     PlatformBridge.instance.tabRequest.addListener(_onTabRequest);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) PlatformBridge.instance.ready = true;
@@ -48,10 +54,19 @@ class _MainShellViewState extends State<MainShellView> {
   void dispose() {
     PlatformBridge.instance.tabRequest.removeListener(_onTabRequest);
     PlatformBridge.instance.ready = false;
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) AppContent.instance.refresh();
+  }
+
   void _selectTab(int index) {
+    if (index != _currentIndex) {
+      AppContent.instance.track('screen', _screens[index]);
+    }
     setState(() => _currentIndex = index);
   }
 

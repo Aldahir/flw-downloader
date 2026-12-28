@@ -1,0 +1,33 @@
+{% extends "admin/layout.html" %}
+{% block title %}Segurança{% endblock %}
+{% block content %}
+<form method="post" action="{{ url_for('admin.security_save') }}" data-confirm="Guardar as definições de segurança?">{{ token() }}
+<h2>Administração</h2>
+<div class="panel"><div class="fields">
+  <label>Sessão expira sem atividade (minutos) <input type="number" name="idle_minutes" min="2" max="240" value="{{ rules.idle_minutes }}"></label>
+  <label>Duração máxima da sessão (horas) <input type="number" name="max_hours" min="1" max="24" value="{{ rules.max_hours }}"></label>
+  <label>Tentativas antes de bloquear <input type="number" name="max_failures" min="3" max="20" value="{{ rules.max_failures }}"></label>
+  <label>Duração do bloqueio (minutos) <input type="number" name="lock_minutes" min="1" max="1440" value="{{ rules.lock_minutes }}"></label>
+  <label>Tamanho mínimo da palavra-passe da equipa <input type="number" name="staff_password_min" min="10" max="64" value="{{ rules.staff_password_min }}"></label>
+</div>
+<label class="block">Endereços IP autorizados (vazio = todos). O teu é {{ address }}<textarea name="allowed_ips" rows="2">{{ rules.allowed_ips }}</textarea></label></div>
+<h2>Aplicação</h2>
+<div class="panel"><div class="fields">
+  <label>Tentativas de entrada por email e rede <input type="number" name="app_login_failures" min="3" max="50" value="{{ rules.app_login_failures }}"></label>
+  <label>Contas novas por hora e por rede <input type="number" name="app_register_per_hour" min="1" max="1000" value="{{ rules.app_register_per_hour }}"></label>
+</div>
+<label class="check"><input type="checkbox" name="allow_registrations" value="1" {{ 'checked' if rules.allow_registrations }}> Aceitar contas novas</label>
+<label class="check"><input type="checkbox" name="ask_security_questions" value="1" {{ 'checked' if rules.ask_security_questions }}> Pedir as perguntas de segurança na app</label>
+<label class="check"><input type="checkbox" name="maintenance" value="1" {{ 'checked' if rules.maintenance }}> Modo de manutenção (a app fica sem serviço)</label></div>
+<button class="btn">Guardar segurança</button>
+</form>
+<h2>Sessões abertas na administração</h2>
+<table class="doc-table">
+{% for s in sessions %}<tr><td>{{ s.name or 'Proprietário' }}{% if s.id == current %} <span class="badge info">esta</span>{% endif %}<br><small class="wrap">{{ s.agent }}</small></td>
+<td>desde {{ local(s.created_at).strftime('%d/%m %H:%M') }}</td>
+<td>{% if s.id != current %}<form class="inline" method="post" action="{{ url_for('admin.security_sessions') }}">{{ token() }}<input type="hidden" name="id" value="{{ s.id }}"><button class="btn danger small">Terminar</button></form>{% endif %}</td></tr>{% endfor %}
+</table>
+<h2>Emergência</h2>
+<form method="post" action="{{ url_for('admin.security_sessions') }}" data-confirm="Todos os utilizadores da app terão de entrar outra vez. Continuar?">{{ token() }}
+  <button class="btn danger" name="action" value="app_logout_all">Terminar todas as sessões da app</button></form>
+{% endblock %}

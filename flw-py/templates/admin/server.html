@@ -1,0 +1,24 @@
+{% extends "admin/layout.html" %}
+{% block title %}Servidor e cookies{% endblock %}
+{% block content %}
+<div class="cards">{% for label, value in health %}<div class="card">{{ label }}<strong>{{ value }}</strong></div>{% endfor %}</div>
+<h2>Cookies do YouTube</h2>
+{% if bot %}<div class="notice error">{{ bot }} download(s) falharam nas últimas 24 h porque o YouTube pediu confirmação: atualiza os cookies.</div>
+{% elif age is none %}<div class="notice warning">Não há ficheiro de cookies.</div>
+{% elif age > 14 %}<div class="notice warning">Os cookies têm {{ age }} dias.</div>
+{% else %}<div class="notice success">Cookies atualizados há {{ age }} dia(s).</div>{% endif %}
+<div class="panel">
+  <p>Atualização automática a partir do teu computador: <span class="badge {{ 'success' if script else 'warning' }}">{{ 'Pronta' if script else 'Falta COOKIES_UPLOAD_TOKEN no .env' }}</span> (ver tools/update_cookies.py).</p>
+  {% if 'owner' in allowed %}
+  <form method="post" action="{{ url_for('admin.cookies_upload') }}" enctype="multipart/form-data">{{ token() }}
+    <input type="file" name="file" accept=".txt" required><button class="btn small">Carregar cookies.txt</button></form>
+  <p class="session">Usa uma conta Google secundária.</p>
+  {% endif %}
+</div>
+<h2>Agendador</h2>
+<form method="post" action="{{ url_for('admin.scheduler_run') }}">{{ token() }}<button class="btn info">Executar agora</button></form>
+<h2>Downloads falhados</h2>
+<div class="scroll"><table class="doc-table"><tr><th>Quando</th><th>Endereço</th><th>Erro</th></tr>
+{% for j in errors %}<tr><td>{{ j.updated_at.strftime('%d/%m %H:%M') }}</td><td class="wrap">{{ j.url }}</td><td class="wrap">{{ j.error }}</td></tr>
+{% else %}<tr><td colspan="3">Sem falhas.</td></tr>{% endfor %}</table></div>
+{% endblock %}

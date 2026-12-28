@@ -1,12 +1,16 @@
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
+
 import '../controllers/app_settings_controller.dart';
 import '../services/api_service.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/app_header.dart';
 import '../widgets/gradient_button.dart';
 import 'profile_view.dart';
+import 'security_questions_view.dart';
+import '../services/app_content.dart';
 
 /// Account data editing & security view for signed-in users.
 /// Aligned with the repo's "O meu perfil › Segurança" features:
@@ -63,11 +67,16 @@ class _AccountSecurityViewState extends State<AccountSecurityView> {
       password = await _askPassword();
       if (password == null || !mounted) return;
     }
-    final res = await ApiService.instance
-        .updateMe(name: name, email: email, password: password);
+    final res = await ApiService.instance.updateMe(
+      name: name,
+      email: email,
+      password: password,
+    );
     if (res.ok) {
-      await AppSettingsController.instance
-          .updateProfile(name: name, email: email);
+      await AppSettingsController.instance.updateProfile(
+        name: name,
+        email: email,
+      );
     }
     if (mounted) _notify(res.message);
   }
@@ -82,18 +91,19 @@ class _AccountSecurityViewState extends State<AccountSecurityView> {
         content: TextField(
           autofocus: true,
           obscureText: true,
-          decoration:
-              const InputDecoration(labelText: 'Palavra-passe atual'),
+          decoration: const InputDecoration(labelText: 'Palavra-passe atual'),
           onChanged: (v) => password = v,
           onSubmitted: (v) => Navigator.pop(dialog, v),
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(dialog),
-              child: const Text('Cancelar')),
+            onPressed: () => Navigator.pop(dialog),
+            child: const Text('Cancelar'),
+          ),
           FilledButton(
-              onPressed: () => Navigator.pop(dialog, password),
-              child: const Text('Confirmar')),
+            onPressed: () => Navigator.pop(dialog, password),
+            child: const Text('Confirmar'),
+          ),
         ],
       ),
     );
@@ -116,8 +126,9 @@ class _AccountSecurityViewState extends State<AccountSecurityView> {
 
   Future<void> _requestDataExport() async {
     final box = context.findRenderObject() as RenderBox?;
-    final origin =
-        box == null ? null : box.localToGlobal(Offset.zero) & box.size;
+    final origin = box == null
+        ? null
+        : box.localToGlobal(Offset.zero) & box.size;
     final data = await ApiService.instance.exportAccountData();
     if (!mounted) return;
     if (data == null) {
@@ -126,7 +137,9 @@ class _AccountSecurityViewState extends State<AccountSecurityView> {
     }
     await SharePlus.instance.share(
       ShareParams(
-        files: [XFile.fromData(utf8.encode(data), mimeType: 'application/json')],
+        files: [
+          XFile.fromData(utf8.encode(data), mimeType: 'application/json'),
+        ],
         fileNameOverrides: ['flw-os-meus-dados.json'],
         sharePositionOrigin: origin,
       ),
@@ -168,10 +181,9 @@ class _AccountSecurityViewState extends State<AccountSecurityView> {
                               'Nome completo',
                               Icons.person_outline_rounded,
                             ),
-                            validator: (v) =>
-                                (v == null || v.trim().length < 2)
-                                    ? 'Nome inválido'
-                                    : null,
+                            validator: (v) => (v == null || v.trim().length < 2)
+                                ? 'Nome inválido'
+                                : null,
                           ),
                           const SizedBox(height: AppSpacing.md),
                           TextFormField(
@@ -182,10 +194,9 @@ class _AccountSecurityViewState extends State<AccountSecurityView> {
                               'Email',
                               Icons.email_outlined,
                             ),
-                            validator: (v) =>
-                                (v == null || !v.contains('@'))
-                                    ? 'Email inválido'
-                                    : null,
+                            validator: (v) => (v == null || !v.contains('@'))
+                                ? 'Email inválido'
+                                : null,
                           ),
                           const SizedBox(height: AppSpacing.lg),
                           GradientButton(
@@ -215,35 +226,34 @@ class _AccountSecurityViewState extends State<AccountSecurityView> {
                               'Palavra-passe atual',
                               Icons.lock_outline_rounded,
                             ),
-                            validator: (v) =>
-                                (v == null || v.length < 6)
-                                    ? 'Obrigatória'
-                                    : null,
+                            validator: (v) => (v == null || v.length < 6)
+                                ? 'Obrigatória'
+                                : null,
                           ),
                           const SizedBox(height: AppSpacing.md),
                           TextFormField(
                             controller: _newPassController,
                             obscureText: _obscurePass,
-                            decoration: _inputDeco(
-                              context,
-                              'Nova palavra-passe',
-                              Icons.lock_reset_rounded,
-                            ).copyWith(
-                              suffixIcon: IconButton(
-                                onPressed: () => setState(
-                                  () => _obscurePass = !_obscurePass,
+                            decoration:
+                                _inputDeco(
+                                  context,
+                                  'Nova palavra-passe',
+                                  Icons.lock_reset_rounded,
+                                ).copyWith(
+                                  suffixIcon: IconButton(
+                                    onPressed: () => setState(
+                                      () => _obscurePass = !_obscurePass,
+                                    ),
+                                    icon: Icon(
+                                      _obscurePass
+                                          ? Icons.visibility_outlined
+                                          : Icons.visibility_off_outlined,
+                                    ),
+                                  ),
                                 ),
-                                icon: Icon(
-                                  _obscurePass
-                                      ? Icons.visibility_outlined
-                                      : Icons.visibility_off_outlined,
-                                ),
-                              ),
-                            ),
-                            validator: (v) =>
-                                (v == null || v.length < 8)
-                                    ? 'Mínimo 8 caracteres'
-                                    : null,
+                            validator: (v) => (v == null || v.length < 8)
+                                ? 'Mínimo 8 caracteres'
+                                : null,
                           ),
                           const SizedBox(height: AppSpacing.md),
                           TextFormField(
@@ -266,8 +276,9 @@ class _AccountSecurityViewState extends State<AccountSecurityView> {
                                 color: AppColors.accentTextOf(context),
                               ),
                               shape: RoundedRectangleBorder(
-                                borderRadius:
-                                    BorderRadius.circular(AppRadius.pill),
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.pill,
+                                ),
                               ),
                             ),
                             onPressed: _changePassword,
@@ -283,6 +294,29 @@ class _AccountSecurityViewState extends State<AccountSecurityView> {
                       ),
                     ),
                   ),
+                  const SizedBox(height: AppSpacing.lg),
+
+                  if (AppContent.instance.askSecurityQuestions)
+                    Material(
+                      color: AppColors.surfaceOf(context),
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                      child: ListTile(
+                        leading: Icon(
+                          Icons.shield_outlined,
+                          color: AppColors.accentTextOf(context),
+                        ),
+                        title: const Text('Perguntas de segurança'),
+                        subtitle: const Text(
+                          'Para o apoio confirmar que a conta é tua',
+                        ),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const SecurityQuestionsView(),
+                          ),
+                        ),
+                      ),
+                    ),
                   const SizedBox(height: AppSpacing.lg),
 
                   // Security info & Privacy rights

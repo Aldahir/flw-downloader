@@ -1,0 +1,8 @@
+<footer class="site-footer">
+  <div>&copy; 2026 {{ site.brand }}. Todos os direitos reservados. &mdash; <em>{{ site.footer }}</em></div>
+  <div class="footer-links">
+    <a href="/p/termos">Termos de Uso</a>
+    <a href="/p/privacidade">Política de Privacidade</a>
+    {% for l in footer_links %}<a href="{{ l.url }}" rel="noopener">{{ l.label }}</a>{% endfor %}
+  </div>
+</footer>

@@ -1,0 +1,40 @@
+{% extends "admin/layout.html" %}
+{% block title %}Notificações{% endblock %}
+{% block content %}
+<div class="notice info">As notificações aparecem dentro da app. Não há aviso no telemóvel com a app fechada (exigiria o serviço Firebase).</div>
+<h2>Nova notificação</h2>
+<form method="post" action="{{ url_for('admin.notification_create') }}" class="panel">{{ token() }}
+  <div class="fields">
+    <label>Título <input name="title" maxlength="120" required></label>
+    <label>Tipo <select name="kind"><option value="info">Informação</option><option value="success">Boa notícia</option><option value="warning">Aviso</option></select></label>
+    <label>Destinatários <select name="audience"><option value="all">Todos</option><option value="free">Plano gratuito</option><option value="paid">Planos pagos</option><option value="user">Uma pessoa</option></select></label>
+    <label>Email da pessoa <input type="email" name="email"></label>
+    <label>Agendar (hora de Luanda, vazio = agora) <input type="datetime-local" name="send_at"></label>
+  </div>
+  <label class="block">Texto<textarea name="body" rows="3" maxlength="1000" required></textarea></label>
+  <label class="check"><input type="checkbox" name="by_email" value="1"> Enviar também por email</label>
+  <button class="btn">Publicar</button>
+</form>
+<h2>Automáticas</h2>
+<form method="post" action="{{ url_for('admin.automations_save') }}">{{ token() }}
+<div class="grid">
+{% for name, label in [('welcome', 'Boas-vindas'), ('plan_expiring', 'Plano a terminar'), ('inactive', 'Sem usar a app')] %}{% set r = rules[name] %}
+<div class="panel"><h3>{{ label }}</h3>
+  <label class="check"><input type="checkbox" name="{{ name }}:on" value="1" {{ 'checked' if r.on }}> Ativa</label>
+  {% if r.days is defined %}<label class="block">Dias<input type="number" min="1" max="365" name="{{ name }}:days" value="{{ r.days }}"></label>{% endif %}
+  <label class="block">Título<input name="{{ name }}:title" value="{{ r.title }}"></label>
+  <label class="block">Texto<textarea name="{{ name }}:body" rows="3">{{ r.body }}</textarea></label>
+</div>{% endfor %}
+</div>
+<button class="btn">Guardar automáticas</button>
+</form>
+<h2>Publicadas e agendadas</h2>
+<div class="scroll"><table class="doc-table"><tr><th>Aviso</th><th>Para</th><th>Envio</th><th>Lidas</th><th></th></tr>
+{% for n in rows %}<tr><td><span class="badge {{ n.kind }}">{{ n.title }}</span><br><small>{{ n.body[:120] }}</small></td>
+<td>{{ n.email or {'all': 'Todos', 'free': 'Gratuito', 'paid': 'Pagos', 'user': 'Uma pessoa'}[n.audience] }}</td>
+<td>{{ local(n.send_at).strftime('%d/%m/%Y %H:%M') }}<br>{% if n.cancelled %}<span class="badge error">Retirada</span>{% elif n.send_at > now %}<span class="badge warning">Agendada</span>{% else %}<span class="badge success">Publicada</span>{% endif %}</td>
+<td>{{ n.reads_count }}</td>
+<td>{% if not n.cancelled %}<form class="inline" method="post" action="{{ url_for('admin.notification_cancel') }}" data-confirm="Retirar esta notificação?">{{ token() }}<input type="hidden" name="id" value="{{ n.id }}"><button class="btn danger small">Retirar</button></form>{% endif %}</td></tr>
+{% else %}<tr><td colspan="5">Ainda não há notificações.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

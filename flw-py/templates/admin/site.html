@@ -1,0 +1,60 @@
+{% extends "admin/layout.html" %}
+{% block title %}Site{% endblock %}
+{% block content %}
+<p><a href="/" target="_blank">Abrir o site</a></p>
+<h2>Textos e logótipo</h2>
+<form method="post" action="{{ url_for('admin.site_texts') }}" class="panel">{{ token() }}
+  <div class="fields">
+    <label>Nome <input name="brand" value="{{ config.brand }}"></label>
+    <label>Título do separador <input name="title" value="{{ config.title }}"></label>
+    <label>Cabeçalho <input name="heading" value="{{ config.heading }}"></label>
+    <label>Frase do rodapé <input name="footer" value="{{ config.footer }}"></label>
+    <label>Logótipo (/site-media/…, vazio = original) <input name="logo" value="{{ config.logo }}"></label>
+    <label>Secções escondidas (ex.: health, auth-login) <input name="hidden_sections" value="{{ config.hidden_sections|join(', ') }}"></label>
+  </div>
+  <label class="block">Aviso no topo do site (vazio = nenhum)<input name="announcement" value="{{ config.announcement }}"></label>
+  <button class="btn small">Guardar textos</button>
+</form>
+<h2>Páginas</h2>
+<table class="doc-table">{% for p in pages %}<tr><td><a href="{{ url_for('admin.site', page=p.slug) }}">{{ p.title }}</a><br><small>/p/{{ p.slug }}</small></td>
+<td><span class="badge {{ 'success' if p.published else 'warning' }}">{{ 'Publicada' if p.published else 'Rascunho' }}</span></td>
+<td><a href="/p/{{ p.slug }}" target="_blank">Ver</a></td></tr>{% endfor %}</table>
+<form method="post" action="{{ url_for('admin.page_save') }}" class="panel">{{ token() }}
+  <h3>{{ 'Editar ' + editing.title if editing else 'Nova página' }}</h3>
+  <div class="fields">
+    <label>Endereço <input name="slug" value="{{ editing.slug if editing }}" {{ 'readonly' if editing }} required></label>
+    <label>Título <input name="title" value="{{ editing.title if editing }}" required></label>
+  </div>
+  <label class="block">Texto (## título, - lista, **negrito**, [texto](https://…), ![descrição](/site-media/…))<textarea name="body" rows="14">{{ editing.body if editing }}</textarea></label>
+  <label class="check"><input type="checkbox" name="published" value="1" {{ 'checked' if not editing or editing.published }}> Publicada</label>
+  <button class="btn small">Guardar página</button>
+  {% if editing %}<button class="btn danger small" name="action" value="delete">Apagar</button> <a href="{{ url_for('admin.site') }}">Nova página</a>{% endif %}
+</form>
+<h2>Menus e ligações</h2>
+<table class="doc-table">{% for l in links %}<tr><td>{{ locations[l.location] }}</td><td>{{ l.label }}<br><small class="wrap">{{ l.url }}</small></td><td>{{ l.position }}</td>
+<td><form class="inline" method="post" action="{{ url_for('admin.menu_save') }}">{{ token() }}<input type="hidden" name="id" value="{{ l.id }}"><button class="btn danger small" name="action" value="delete">Remover</button></form></td></tr>
+{% else %}<tr><td>Sem ligações extra.</td></tr>{% endfor %}</table>
+<form method="post" action="{{ url_for('admin.menu_save') }}" class="panel">{{ token() }}
+  <div class="fields">
+    <label>Onde <select name="location">{% for key, label in locations.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>
+    <label>Texto <input name="label" required></label>
+    <label>Endereço <input name="url" required></label>
+    <label>Ordem <input type="number" name="position" value="0"></label>
+  </div>
+  <button class="btn small">Adicionar ligação</button>
+</form>
+<h2>Imagens</h2>
+<form method="post" action="{{ url_for('admin.media_upload') }}" enctype="multipart/form-data" class="panel">{{ token() }}
+  <input type="file" name="file" accept="image/png,image/jpeg,image/gif,image/webp" required><button class="btn small">Carregar</button></form>
+<div class="thumbs">{% for name in media %}<figure><img src="/site-media/{{ name }}" alt=""><figcaption>/site-media/{{ name }}</figcaption>
+<form method="post" action="{{ url_for('admin.media_upload') }}" data-confirm="Apagar a imagem?">{{ token() }}<input type="hidden" name="name" value="{{ name }}"><button class="btn danger small" name="action" value="delete">Apagar</button></form></figure>{% endfor %}</div>
+{% if 'owner' in allowed %}
+<h2>Dependências externas</h2>
+<div class="notice warning">Os ficheiros daqui correm no teu site. Usa só endereços em que confias.</div>
+<form method="post" action="{{ url_for('admin.site_dependencies') }}" class="panel" data-confirm="Guardar as dependências externas?">{{ token() }}
+  <label class="block">Folhas de estilo (um https por linha)<textarea name="styles" rows="3">{{ config.styles }}</textarea></label>
+  <label class="block">Scripts (um https por linha)<textarea name="scripts" rows="3">{{ config.scripts }}</textarea></label>
+  <button class="btn warning small">Guardar dependências</button>
+</form>
+{% endif %}
+{% endblock %}

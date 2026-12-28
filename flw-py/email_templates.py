@@ -221,6 +221,10 @@ TEMPLATES = {
         [("Utilizador", d.get("email")), ("Pedido", d.get("id"))], ("Abrir pedidos", "#/admin")),
 }
 
+# Mensagens escritas na administração.
+TEMPLATES["admin_message"] = lambda d: _t(d.get("subject") or "Mensagem do FLW Downloader",
+                                          d.get("subject") or "Mensagem", [_hello(d), *_lines(d.get("body"))])
+
 ALIASES = {"password_reset": "password_code"}  # nome antigo usado pela API
 
 

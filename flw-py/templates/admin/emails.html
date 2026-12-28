@@ -1,0 +1,23 @@
+{% extends "admin/layout.html" %}
+{% block title %}Emails{% endblock %}
+{% block content %}
+{% if not configured %}<div class="notice warning">O SMTP não está configurado: os emails ficam registados mas não saem.</div>{% endif %}
+<h2>Enviar email</h2>
+<form method="post" action="{{ url_for('admin.email_send') }}" class="panel" data-confirm="Enviar este email?">{{ token() }}
+  <div class="fields">
+    <label>Destinatários <select name="audience"><option value="user">Um endereço</option><option value="all">Todos os utilizadores</option><option value="free">Plano gratuito</option><option value="paid">Planos pagos</option></select></label>
+    <label>Endereço <input type="email" name="email"></label>
+    <label>Assunto <input name="subject" maxlength="200" required></label>
+  </div>
+  <label class="block">Mensagem<textarea name="body" rows="6" required></textarea></label>
+  <button class="btn">Enviar</button>
+</form>
+<h2>Fila</h2>
+<p>{{ waiting }} à espera.
+{% if waiting %}<form class="inline" method="post" action="{{ url_for('admin.email_flush') }}">{{ token() }}<button class="btn info small">Enviar agora</button></form>{% endif %}</p>
+<h2>Enviados</h2>
+<div class="scroll"><table class="doc-table"><tr><th>Quando</th><th>Para</th><th>Assunto</th><th>Estado</th></tr>
+{% for r in rows %}<tr><td>{{ r.created_at.strftime('%d/%m %H:%M') }}</td><td>{{ r.to_email }}</td><td>{{ r.subject }}</td>
+<td><span class="badge {{ 'success' if r.sent else 'error' }}">{{ 'Enviado' if r.sent else 'Não enviado' }}</span></td></tr>
+{% else %}<tr><td colspan="4">Sem registos.</td></tr>{% endfor %}</table></div>
+{% endblock %}

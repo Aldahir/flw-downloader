@@ -1,0 +1,24 @@
+{% extends "admin/layout.html" %}
+{% block title %}Pagamentos{% endblock %}
+{% block content %}
+<div class="tabs">
+  {% for key, label in [('', 'Todos'), ('pending', 'À espera'), ('approved', 'Aprovados'), ('rejected', 'Recusados')] %}
+  <a href="{{ url_for('admin.payments', status=key or None) }}" class="{{ 'on' if status == key }}">{{ label }}</a>{% endfor %}
+</div>
+<div class="scroll"><table class="doc-table">
+<tr><th>Referência</th><th>Conta</th><th>Plano</th><th>Valor</th><th>Comprovativo</th><th>Decisão</th></tr>
+{% for p in rows %}
+<tr><td>{{ p.reference }}<br><small>{{ p.created_at.strftime('%d/%m/%Y %H:%M') }}</small></td>
+<td>{{ p.name }}<br><small>{{ p.email }}</small></td><td>{{ p.label }}</td><td>{{ p.amount_kz }} Kz</td>
+<td>{% if p.proof_url %}<a href="{{ url_for('admin.proof', pid=p.id) }}" target="_blank">Abrir</a>{% else %}<span class="badge warning">Sem ficheiro</span>{% endif %}</td>
+<td>{% if p.status == 'pending' %}
+  <form class="inline" method="post" action="{{ url_for('admin.review') }}" data-confirm="Confirmas que o pagamento entrou e queres ativar o plano?">{{ token() }}
+    <input type="hidden" name="reference" value="{{ p.reference }}"><button class="btn success small" name="action" value="approve">Aprovar</button></form>
+  <form class="inline" method="post" action="{{ url_for('admin.review') }}">{{ token() }}
+    <input type="hidden" name="reference" value="{{ p.reference }}"><input name="note" placeholder="Motivo da recusa" maxlength="200" required>
+    <button class="btn danger small" name="action" value="reject">Recusar</button></form>
+{% else %}<span class="badge {{ 'success' if p.status == 'approved' else 'error' }}">{{ 'Aprovado' if p.status == 'approved' else 'Recusado' }}</span>
+  {% if p.note %}<br><small>{{ p.note }}</small>{% endif %}{% endif %}</td></tr>
+{% else %}<tr><td colspan="6">Não há pedidos.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

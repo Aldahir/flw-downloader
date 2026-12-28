@@ -149,7 +149,7 @@ class LegalView extends StatelessWidget {
       LegalDocType.privacy => const [
           (
             '1. O que recolhemos',
-            'Nome, email, palavra-passe (guardada apenas como hash), foto de perfil se a adicionares, histórico de downloads, mensagens que nos envias e, nos pagamentos, o comprovativo. O texto das transcrições fica no teu telemóvel.'
+            'Nome, email, palavra-passe (guardada apenas como hash), foto de perfil se a adicionares, histórico de downloads, mensagens que nos envias e, nos pagamentos, o comprovativo. O texto das transcrições fica no teu telemóvel. Contamos também, de forma coletiva, que ecrãs e definições são usados e em que plataforma, para melhorar a app. Se definires perguntas de segurança, as respostas são guardadas cifradas.'
           ),
           (
             '2. Prazos',

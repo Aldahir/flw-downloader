@@ -38,8 +38,18 @@ class AppSettingsController extends ChangeNotifier {
   static const _kTranscriptions = 'flw_transcriptions';
   static const _kHiddenIds = 'flw_hidden_ids';
 
-  static const int rewardGoal = 10;
-  static const int rewardAmountKz = 2000;
+  // Definidos na administração; estes valem enquanto o servidor não responde.
+  static int rewardGoal = 10;
+  static int rewardAmountKz = 2000;
+  static bool rewardEnabled = true;
+
+  static String get rewardText {
+    final digits = '$rewardAmountKz';
+    final head = digits.length > 3 ? digits.substring(0, digits.length - 3) : '';
+    return head.isEmpty
+        ? '$digits Kz'
+        : '$head ${digits.substring(digits.length - 3)} Kz';
+  }
   /// Servidor publicado. Em desenvolvimento pode trocar-se com
   /// `--dart-define=API_URL=http://…` ou no ecrã de entrada.
   static const String defaultApiBaseUrl = String.fromEnvironment('API_URL',
@@ -109,7 +119,9 @@ class AppSettingsController extends ChangeNotifier {
   Set<String> get transcribedIds => Set.unmodifiable(_transcribedIds);
   int get transcribedCount => _transcribedIds.length;
   bool get canClaimReward =>
-      _transcribedIds.length >= rewardGoal && !_rewardClaimed;
+      rewardEnabled &&
+      _transcribedIds.length >= rewardGoal &&
+      !_rewardClaimed;
 
   bool isDownloaded(String id) => _downloads.any((e) => e.id == id);
   bool isLiked(String id) => _likedIds.contains(id);

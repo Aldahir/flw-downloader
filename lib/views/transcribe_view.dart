@@ -130,7 +130,7 @@ class _TranscribeViewState extends State<TranscribeView> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: AppColors.surfaceOf(dialogContext),
-        title: const Text('Resgatar prémio de 2 000 Kz'),
+        title: Text('Resgatar prémio de ${AppSettingsController.rewardText}'),
         content: TextField(
           controller: _payoutController,
           decoration: const InputDecoration(
@@ -160,7 +160,7 @@ class _TranscribeViewState extends State<TranscribeView> {
             kind: 'reward',
             name: settings.userName,
             email: settings.userEmail,
-            subject: 'Prémio de transcrição (2 000 Kz)',
+            subject: 'Prémio de transcrição (${AppSettingsController.rewardText})',
             message:
                 'Transcrições concluídas: ${settings.transcribedCount}. Pagamento para: $payout',
           );
@@ -208,8 +208,8 @@ class _TranscribeViewState extends State<TranscribeView> {
                       AppSpacing.xxl,
                     ),
                     children: [
-                      // 2 000 Kz reward hero card
-                      Container(
+                      // Bónus por transcrever (valor definido na administração)
+                      if (AppSettingsController.rewardEnabled) Container(
                         padding: const EdgeInsets.all(AppSpacing.lg),
                         decoration: BoxDecoration(
                           gradient: AppColors.brandGradient,
@@ -222,8 +222,8 @@ class _TranscribeViewState extends State<TranscribeView> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                const Text(
-                                  'Prémio: 2 000 Kz',
+                                Text(
+                                  'Prémio: ${AppSettingsController.rewardText}',
                                   style: TextStyle(
                                     color: Colors.white,
                                     fontSize: 18,
@@ -255,7 +255,7 @@ class _TranscribeViewState extends State<TranscribeView> {
                             Text(
                               controller.rewardClaimed
                                   ? 'Prémio solicitado! A aguardar validação.'
-                                  : 'Transcreve manualmente 10 músicas ou vídeos para ganhar 2 000 Kz.',
+                                  : 'Transcreve manualmente $goal músicas ou vídeos para ganhar ${AppSettingsController.rewardText}.',
                               style: TextStyle(
                                 color: Colors.white.withValues(alpha: 0.92),
                                 fontSize: 12.5,
@@ -286,10 +286,10 @@ class _TranscribeViewState extends State<TranscribeView> {
                                   ),
                                   onPressed: _claimReward,
                                   icon: const Icon(Icons.redeem_rounded),
-                                  label: const Text(
-                                    'Resgatar 2 000 Kz',
-                                    style:
-                                        TextStyle(fontWeight: FontWeight.w800),
+                                  label: Text(
+                                    'Resgatar ${AppSettingsController.rewardText}',
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w800),
                                   ),
                                 ),
                               ),

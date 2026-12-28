@@ -1,0 +1,17 @@
+{% extends "admin/layout.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div id="dashboard">
+  <p class="session" id="updated">A carregar…</p>
+  <div class="cards" id="cards"></div>
+  <h2>Últimos 14 dias</h2>
+  <div class="grid" id="charts"></div>
+  <h2>Downloads recentes</h2>
+  <div class="scroll"><table class="doc-table">
+    <thead><tr><th>Quando</th><th>Conta</th><th>Conteúdo</th><th>Estado</th></tr></thead>
+    <tbody id="recent"></tbody>
+  </table></div>
+  <h2>Servidor</h2>
+  <div class="cards">{% for label, value in health %}<div class="card">{{ label }}<strong>{{ value }}</strong></div>{% endfor %}</div>
+</div>
+{% endblock %}

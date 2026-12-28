@@ -460,12 +460,12 @@ void main() {
     });
 
     await step('perfil: abre pelo ícone da conta', () async {
-      await tap(find.byTooltip('Perfil').hitTestable());
+      await tap(find.byTooltip('Perfil'));
       await until(find.text('Conta e Segurança'));
     });
 
     Future<void> security() async {
-      await tap(find.byTooltip('Perfil').hitTestable());
+      await tap(find.byTooltip('Perfil'));
       await text('Conta e Segurança');
     }
 
@@ -499,8 +499,52 @@ void main() {
       await until(find.text('As palavras-passe não coincidem'));
     });
 
+    await step('notificações e anúncio', () async {
+      await until(find.text('Anúncio de teste'), 10);
+      await tap(find.byIcon(Icons.menu));
+      await tap(
+        find.descendant(
+          of: find.byType(Drawer),
+          matching: find.text('Notificações'),
+        ),
+      );
+      await until(find.text('Novidade'));
+    });
+
+    await step('conta: perguntas de segurança', () async {
+      await security();
+      await text('Perguntas de segurança');
+      await until(find.text('Guardar perguntas'));
+      for (var i = 0; i < 3; i++) {
+        await tap(find.byType(DropdownButtonFormField<int>).at(i));
+        await tap(
+          find
+              .text(
+                const [
+                  'Como se chamava a tua primeira escola?',
+                  'Em que cidade nasceu a tua mãe?',
+                  'Qual é o teu prato preferido da infância?',
+                ][i],
+              )
+              .last,
+        );
+        await tester.enterText(find.byType(TextFormField).at(i), 'resposta $i');
+        await wait(300);
+      }
+      await tester.enterText(find.byType(TextFormField).at(3), password);
+      FocusManager.instance.primaryFocus?.unfocus();
+      await wait(1000);
+      await tester.scrollUntilVisible(
+        find.text('Guardar perguntas'),
+        250,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await text('Guardar perguntas');
+      await until(find.text('Perguntas de segurança guardadas.'));
+    });
+
     await step('terminar sessão pelo perfil', () async {
-      await tap(find.byTooltip('Perfil').hitTestable());
+      await tap(find.byTooltip('Perfil'));
       await text('Terminar sessão');
       await tap(find.widgetWithText(FilledButton, 'Terminar sessão'));
       await until(find.text('Criar conta'));
@@ -520,7 +564,7 @@ void main() {
         await text('Mais tarde');
       }
       await until(find.text('Últimos 5 downloads'));
-      await tap(find.byTooltip('Perfil').hitTestable());
+      await tap(find.byTooltip('Perfil'));
       await text('Eliminar conta');
       await tester.enterText(find.byType(TextField).last, password);
       await tap(find.byType(FilledButton).last);

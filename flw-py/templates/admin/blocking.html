@@ -1,0 +1,18 @@
+{% extends "admin/layout.html" %}
+{% block title %}Conteúdo bloqueado{% endblock %}
+{% block content %}
+<form method="post" action="{{ url_for('admin.block_save') }}" class="panel">{{ token() }}
+  <div class="fields">
+    <label>Tipo <select name="kind"><option value="domain">Site (domínio)</option><option value="url">Parte do endereço</option><option value="keyword">Palavra no título ou endereço</option></select></label>
+    <label>Valor <input name="value" required minlength="3"></label>
+    <label>Mensagem a mostrar <input name="reason" maxlength="200" placeholder="Este conteúdo está bloqueado."></label>
+  </div>
+  <button class="btn danger small">Bloquear</button>
+</form>
+<div class="scroll"><table class="doc-table"><tr><th>Regra</th><th>Mensagem</th><th>Travados</th><th>Estado</th><th></th></tr>
+{% for r in rows %}<tr><td>{{ {'domain': 'Site', 'url': 'Endereço', 'keyword': 'Palavra'}[r.kind] }}: <span class="wrap">{{ r.value }}</span></td><td>{{ r.reason }}</td><td>{{ r.hits }}</td>
+<td><span class="badge {{ 'error' if r.active else 'warning' }}">{{ 'A bloquear' if r.active else 'Em pausa' }}</span></td>
+<td><form class="inline" method="post" action="{{ url_for('admin.block_toggle') }}">{{ token() }}<input type="hidden" name="id" value="{{ r.id }}">
+<button class="btn secondary small">{{ 'Pausar' if r.active else 'Retomar' }}</button><button class="btn danger small" name="action" value="delete">Apagar</button></form></td></tr>
+{% else %}<tr><td colspan="5">Nada bloqueado.</td></tr>{% endfor %}</table></div>
+{% endblock %}

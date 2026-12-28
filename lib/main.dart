@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'controllers/app_settings_controller.dart';
+import 'services/app_content.dart';
 import 'l10n/app_strings.dart';
 import 'services/download_manager.dart';
 import 'services/player_service.dart';
@@ -30,6 +31,7 @@ void returnToRootOnSessionChange() {
   controller.addListener(() {
     if (controller.isAuthenticated == authenticated) return;
     authenticated = controller.isAuthenticated;
+    if (!authenticated) AppContent.instance.clear();
     _navigatorKey.currentState?.pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const AuthGateView()),
       (route) => false,

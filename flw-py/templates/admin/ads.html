@@ -1,0 +1,28 @@
+{% extends "admin/layout.html" %}
+{% block title %}Publicidade{% endblock %}
+{% block content %}
+<form method="post" action="{{ url_for('admin.ad_config') }}" class="panel">{{ token() }}
+  <label class="check"><input type="checkbox" name="enabled" value="1" {{ 'checked' if config.enabled }}> Mostrar publicidade</label>
+  <label class="check"><input type="checkbox" name="hide_for_paid" value="1" {{ 'checked' if config.hide_for_paid }}> Esconder a quem tem plano pago</label>
+  <button class="btn small">Guardar</button>
+</form>
+{% macro ad_form(a) %}
+<form method="post" action="{{ url_for('admin.ad_save') }}" class="panel">{{ token() }}
+  <h3>{{ a.title if a else 'Novo anúncio' }}</h3>
+  {% if a %}<input type="hidden" name="id" value="{{ a.id }}">
+  <p class="session">{{ a.impressions }} vistas · {{ a.clicks }} cliques{% if a.impressions %} · {{ '%.1f' % (100 * a.clicks / a.impressions) }}%{% endif %}</p>{% endif %}
+  <div class="fields">
+    <label>Título <input name="title" value="{{ a.title if a }}" required></label>
+    <label>Posição <select name="placement">{% for key, label in placements.items() %}<option value="{{ key }}" {{ 'selected' if a and a.placement == key }}>{{ label }}</option>{% endfor %}</select></label>
+    <label>Imagem (https ou /site-media/…) <input name="image_url" value="{{ a.image_url if a }}"></label>
+    <label>Ligação (https) <input name="link_url" value="{{ a.link_url if a }}"></label>
+    <label>De <input type="date" name="starts_on" value="{{ a.starts_on if a and a.starts_on }}"></label>
+    <label>Até <input type="date" name="ends_on" value="{{ a.ends_on if a and a.ends_on }}"></label>
+  </div>
+  <label class="check"><input type="checkbox" name="active" value="1" {{ 'checked' if not a or a.active }}> Ativo</label>
+  <button class="btn small">Guardar</button>
+</form>
+{% if a %}<form method="post" action="{{ url_for('admin.ad_delete') }}" class="inline" data-confirm="Apagar este anúncio?">{{ token() }}<input type="hidden" name="id" value="{{ a.id }}"><button class="btn danger small">Apagar</button></form>{% endif %}
+{% endmacro %}
+<div class="grid">{% for a in rows %}<div>{{ ad_form(a) }}</div>{% endfor %}<div>{{ ad_form(None) }}</div></div>
+{% endblock %}

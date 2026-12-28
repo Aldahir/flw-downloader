@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>FLW · Administração</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/docs.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
+</head>
+<body>
+  <main class="login">
+    <h1 class="site-title">Administração FLW</h1>
+    {% if notice %}<div class="notice {{ notice[0] }}" role="alert">{{ notice[1] }}</div>{% endif %}
+    <form method="post" action="{{ url_for('admin.login') }}">
+      <label class="block">Email (deixa vazio se és o proprietário)
+        <input type="email" name="email" autocomplete="username"></label>
+      <label class="block">Palavra-passe
+        <input type="password" name="password" autocomplete="current-password" required></label>
+      <button class="btn">Entrar</button>
+    </form>
+  </main>
+</body>
+</html>

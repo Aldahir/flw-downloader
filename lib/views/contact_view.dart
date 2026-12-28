@@ -30,7 +30,7 @@ class _ContactViewState extends State<ContactView> {
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
 
-  int _kindIndex = 0; // 0: contact, 1: complaint, 2: refund
+  int _kindIndex = 0; // 0: contact, 1: complaint, 2: refund, 3: report
   bool _sending = false;
 
   @override
@@ -58,7 +58,7 @@ class _ContactViewState extends State<ContactView> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _sending = true);
-    final kinds = ['contact', 'complaint', 'refund'];
+    final kinds = ['contact', 'complaint', 'refund', 'report'];
     final res = await ApiService.instance.sendContact(
       kind: kinds[_kindIndex],
       name: _nameController.text.trim(),
@@ -109,7 +109,7 @@ class _ContactViewState extends State<ContactView> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       SegmentedPillTabs(
-                        labels: const ['Contacto', 'Reclamação', 'Devolução'],
+                        labels: const ['Contacto', 'Reclamação', 'Devolução', 'Denúncia'],
                         selectedIndex: _kindIndex,
                         onChanged: (i) => setState(() => _kindIndex = i),
                       ),

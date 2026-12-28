@@ -123,7 +123,7 @@ Future<void> showMediaActionDialog({
                   navigator.push(
                     MaterialPageRoute(
                       builder: (_) => ContactView(
-                        initialKind: 1,
+                        initialKind: 3,
                         initialSubject: 'Denúncia: ${item.title}',
                         initialMessage: 'Link: ${item.sourceUrl ?? item.id}\nMotivo: ',
                       ),

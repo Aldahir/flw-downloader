@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ page.title }} — {{ site.brand }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/docs.css') }}">
+  {% for href in styles %}<link rel="stylesheet" href="{{ href }}">{% endfor %}
+</head>
+<body>
+  <div id="wrapper">
+    <aside id="sidebar">
+      <div class="sidebar-brand">
+        <img src="{{ site.logo or url_for('static', filename='assets/logo.svg') }}" alt="Logo" width="24" height="24">
+        <span>{{ site.brand }}</span>
+      </div>
+      <nav class="menu" aria-label="Páginas">
+        <div class="menu-group-title">Páginas</div>
+        <ul>
+          <li><a href="/">Início</a></li>
+          {% for p in pages %}<li><a href="/p/{{ p.slug }}">{{ p.title }}</a></li>{% endfor %}
+          {% for l in sidebar_links %}<li><a href="{{ l.url }}" rel="noopener">{{ l.label }}</a></li>{% endfor %}
+        </ul>
+      </nav>
+      {% if ads.web_sidebar %}{% with ad = ads.web_sidebar %}{% include "_ad.html" %}{% endwith %}{% endif %}
+    </aside>
+    <main>
+      <header class="site-header"><div class="header-left"><h1 class="site-title">{{ page.title }}</h1></div></header>
+      {% if site.announcement %}<div class="announcement" role="status">{{ site.announcement }}</div>{% endif %}
+      {% if ads.web_header %}{% with ad = ads.web_header %}{% include "_ad.html" %}{% endwith %}{% endif %}
+      <div class="content-area">{{ content }}</div>
+      {% if ads.web_footer %}{% with ad = ads.web_footer %}{% include "_ad.html" %}{% endwith %}{% endif %}
+      {% include "_footer.html" %}
+    </main>
+  </div>
+  {% include "_consent.html" %}
+  <script src="{{ url_for('static', filename='js/site.js') }}"></script>
+  {% for src in scripts %}<script src="{{ src }}" defer></script>{% endfor %}
+</body>
+</html>

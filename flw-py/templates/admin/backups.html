@@ -1,0 +1,20 @@
+{% extends "admin/layout.html" %}
+{% block title %}Cópias de segurança{% endblock %}
+{% block content %}
+<div class="notice warning">Cada cópia tem os dados de todos os utilizadores. Só o proprietário a pode descarregar; guarda-a num sítio privado.</div>
+<form method="post" action="{{ url_for('admin.backup_config') }}" class="panel">{{ token() }}
+  <h3>Cópia automática</h3>
+  <div class="fields">
+    <label>Frequência <select name="frequency">{% for key, label in [('off', 'Desligada'), ('daily', 'Todos os dias'), ('weekly', 'Todas as semanas')] %}<option value="{{ key }}" {{ 'selected' if config.frequency == key }}>{{ label }}</option>{% endfor %}</select></label>
+    <label>A partir das (hora de Luanda) <input type="number" name="hour" min="0" max="23" value="{{ config.hour }}"></label>
+    <label>Cópias a guardar <input type="number" name="keep" min="1" max="90" value="{{ config.keep }}"></label>
+  </div>
+  <label class="check"><input type="checkbox" name="include_uploads" value="1" {{ 'checked' if config.include_uploads }}> Incluir imagens e comprovativos</label>
+  <button class="btn small">Guardar programação</button>
+  <p class="session">Última automática: {{ config.last_run or 'nenhuma' }}. Para ser pontual, configura o cron descrito em DEPLOY-CPANEL.md.</p>
+</form>
+<form method="post" action="{{ url_for('admin.backup_run') }}">{{ token() }}<button class="btn success">Criar cópia agora</button> <span class="session">{{ free }} MB livres</span></form>
+<table class="doc-table"><tr><th>Ficheiro</th><th>Data</th><th>Tamanho</th></tr>
+{% for f in rows %}<tr><td>{% if 'owner' in allowed %}<a href="{{ url_for('admin.backup_download', name=f.name) }}">{{ f.name }}</a>{% else %}{{ f.name }}{% endif %}</td><td>{{ f.date }}</td><td>{{ f.size }}</td></tr>
+{% else %}<tr><td colspan="3">Ainda não há cópias.</td></tr>{% endfor %}</table>
+{% endblock %}

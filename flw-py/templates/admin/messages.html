@@ -1,0 +1,19 @@
+{% extends "admin/layout.html" %}
+{% block title %}Mensagens{% endblock %}
+{% block content %}
+<div class="tabs">{% for key, label in boxes.items() %}<a href="{{ url_for('admin.messages', box=key) }}" class="{{ 'on' if box == key }}">{{ label }}{% if counts[key] %} <span class="badge {{ 'error' if key == 'report' else 'warning' if key == 'complaint' else 'info' }}">{{ counts[key] }}</span>{% endif %}</a>{% endfor %}</div>
+{% for m in rows %}
+<div class="panel">
+  <h3>{{ m.subject }} <span class="badge {{ 'success' if m.status == 'done' else 'warning' if m.status == 'open' else 'info' }}">{{ states[m.status] }}</span></h3>
+  <p class="session">FLW-{{ '%05d' % m.id }} · {{ m.created_at.strftime('%d/%m/%Y %H:%M') }} · {{ m.name }} · {{ m.email }}</p>
+  <p class="wrap">{{ m.message }}</p>
+  {% if m.reply %}<div class="notice success wrap">Respondido em {{ local(m.replied_at).strftime('%d/%m %H:%M') }}: {{ m.reply }}</div>{% endif %}
+  <form method="post" action="{{ url_for('admin.message_update') }}">{{ token() }}
+    <input type="hidden" name="id" value="{{ m.id }}"><input type="hidden" name="box" value="{{ box }}">
+    <label class="block">Responder por email<textarea name="reply" rows="2" maxlength="5000"></textarea></label>
+    <select name="status" aria-label="Estado">{% for key, label in states.items() %}<option value="{{ key }}" {{ 'selected' if m.status == key }}>{{ label }}</option>{% endfor %}</select>
+    <button class="btn small">Guardar</button>
+  </form>
+</div>
+{% else %}<div class="notice info">Sem mensagens nesta caixa.</div>{% endfor %}
+{% endblock %}

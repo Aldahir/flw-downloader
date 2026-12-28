@@ -4,6 +4,7 @@ import '../models/media_models.dart';
 import '../services/download_manager.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/account_icon_button.dart';
+import '../widgets/ad_slot.dart';
 import '../widgets/circular_progress_ring.dart';
 import '../widgets/download_progress_card.dart';
 import '../widgets/media_item_card.dart';
@@ -109,6 +110,8 @@ class _ProgressViewState extends State<ProgressView> {
                   ],
                 ),
                 const SizedBox(height: AppSpacing.lg),
+
+                const AdSlot('progress_banner'),
 
                 SegmentedPillTabs(
                   labels: [

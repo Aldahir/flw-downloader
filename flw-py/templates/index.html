@@ -3,16 +3,17 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Documentação da API — Mídia &amp; QR Code</title>
+  <title>{{ site.title }}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/docs.css') }}">
+  {% for href in styles %}<link rel="stylesheet" href="{{ href }}">{% endfor %}
 </head>
 <body>
   <div id="wrapper">
     <!-- Sidebar -->
     <aside id="sidebar">
       <div class="sidebar-brand">
-        <img src="{{ url_for('static', filename='assets/logo.svg') }}" alt="Logo" width="24" height="24">
-        <span>FLW Media API</span>
+        <img src="{{ site.logo or url_for('static', filename='assets/logo.svg') }}" alt="Logo" width="24" height="24">
+        <span>{{ site.brand }}</span>
       </div>
 
       <nav class="menu" aria-label="Navegação da API">
@@ -38,7 +39,15 @@
           <li><a href="#media-delete">DELETE /api/videos/&lt;id&gt;</a></li>
           <li><a href="#util-qrcode">GET /api/qrcode</a></li>
         </ul>
+        {% if sidebar_links or pages %}
+        <div class="menu-group-title">Mais</div>
+        <ul>
+          {% for p in pages %}<li><a href="/p/{{ p.slug }}">{{ p.title }}</a></li>{% endfor %}
+          {% for l in sidebar_links %}<li><a href="{{ l.url }}" rel="noopener">{{ l.label }}</a></li>{% endfor %}
+        </ul>
+        {% endif %}
       </nav>
+      {% if ads.web_sidebar %}{% with ad = ads.web_sidebar %}{% include "_ad.html" %}{% endwith %}{% endif %}
     </aside>
 
     <!-- Main (80% da tela) -->
@@ -52,7 +61,7 @@
               <line x1="3" y1="18" x2="21" y2="18"></line>
             </svg>
           </button>
-          <h1 class="site-title">Documentação Técnica — API de Transferência de Mídia &amp; QR Code</h1>
+          <h1 class="site-title">{{ site.heading }}</h1>
         </div>
 
         <div class="header-right">
@@ -72,6 +81,9 @@
           </button>
         </div>
       </header>
+
+      {% if site.announcement %}<div class="announcement" role="status">{{ site.announcement }}</div>{% endif %}
+      {% if ads.web_header %}{% with ad = ads.web_header %}{% include "_ad.html" %}{% endwith %}{% endif %}
 
       <!-- Barra de Bearer Token -->
       <div class="token-strip">
@@ -123,7 +135,7 @@
             <span class="endpoint-path">/api/auth/login</span>
             <span class="auth-tag">Público</span>
           </div>
-          <p>Autentica um utilizador registado e emite um novo <strong>Bearer Token JWT válido por 1 ano</strong>. Conta de exemplo: <code>demo@api.local</code> / <code>demo123456</code>.</p>
+          <p>Autentica um utilizador registado e emite um novo <strong>Bearer Token JWT válido por 1 ano</strong>.</p>
           <table class="doc-table">
             <thead><tr><th>Campo (JSON)</th><th>Obrigatório</th><th>Descrição</th></tr></thead>
             <tbody>
@@ -137,8 +149,8 @@
           </div>
           <div class="tester">
             <div class="tester-row">
-              <input type="email" id="loginEmail" value="demo@api.local" placeholder="Email">
-              <input type="password" id="loginPass" value="demo123456" placeholder="Password">
+              <input type="email" id="loginEmail" placeholder="Email">
+              <input type="password" id="loginPass" placeholder="Password">
               <input type="text" id="loginLabel" value="Chave Painel" placeholder="Rótulo">
             </div>
             <button type="button" class="btn" onclick="testLogin()">Gerar chave (1 ano)</button>
@@ -331,17 +343,8 @@
         </section>
       </div>
 
-      <!-- Footer -->
-      <footer class="site-footer">
-        <div>
-          <span id="footerDate">2026</span> &bull; &copy; 2026 FLW Media API. Todos os direitos reservados.
-          &mdash; <em>Mídia e vectores sob controlo, sem excessos.</em>
-        </div>
-        <div class="footer-links">
-          <a href="#intro">Termos de Uso</a>
-          <a href="#intro">Política de Privacidade</a>
-        </div>
-      </footer>
+      {% if ads.web_footer %}{% with ad = ads.web_footer %}{% include "_ad.html" %}{% endwith %}{% endif %}
+      {% include "_footer.html" %}
     </main>
   </div>
 
@@ -355,11 +358,11 @@
       <form id="modalLoginForm">
         <div class="modal-field">
           <label for="modalEmail">Email</label>
-          <input type="email" id="modalEmail" value="demo@api.local" required>
+          <input type="email" id="modalEmail" autocomplete="username" required>
         </div>
         <div class="modal-field">
           <label for="modalPassword">Password</label>
-          <input type="password" id="modalPassword" value="demo123456" required>
+          <input type="password" id="modalPassword" autocomplete="current-password" required>
         </div>
         <div id="modalStatus" style="font-size:0.82rem; min-height:18px; color:#6d28d9;"></div>
         <div class="modal-actions">
@@ -370,6 +373,10 @@
     </div>
   </div>
 
+  {% if site.hidden_sections %}<style>{% for id in site.hidden_sections %}#{{ id }}, nav.menu a[href="#{{ id }}"] { display: none }{% endfor %}</style>{% endif %}
+  {% include "_consent.html" %}
   <script src="{{ url_for('static', filename='js/docs.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/site.js') }}"></script>
+  {% for src in scripts %}<script src="{{ src }}" defer></script>{% endfor %}
 </body>
 </html>

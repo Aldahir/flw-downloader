@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../controllers/app_settings_controller.dart';
+import '../services/app_content.dart';
 import '../theme/app_tokens.dart';
 import '../views/contact_view.dart';
 import '../views/help_view.dart';
 import '../views/legal_view.dart';
+import '../views/notifications_view.dart';
 import '../views/plans_view.dart';
 import '../views/profile_view.dart';
 import '../views/qr_generator_view.dart';
@@ -74,6 +76,18 @@ class AppDrawer extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.sm),
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.lg),
+              leading: Badge.count(
+                count: AppContent.instance.unread,
+                isLabelVisible: AppContent.instance.unread > 0,
+                child: Icon(Icons.notifications_none_rounded,
+                    color: AppColors.accentTextOf(context)),
+              ),
+              title: const Text('Notificações'),
+              onTap: () => _open(context, const NotificationsView()),
+            ),
             // 2. Serviços
             ExpansionTile(
               initiallyExpanded: true,

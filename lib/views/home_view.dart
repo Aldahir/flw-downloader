@@ -6,6 +6,9 @@ import '../services/api_service.dart';
 import '../services/download_manager.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/account_icon_button.dart';
+import '../widgets/ad_slot.dart';
+import '../services/app_content.dart';
+import 'notifications_view.dart';
 import '../widgets/app_drawer.dart';
 import '../widgets/app_header.dart';
 import '../widgets/flw_logo.dart';
@@ -252,7 +255,33 @@ class _HomeViewState extends State<HomeView> {
                         ],
                       ),
                     ),
+                    ListenableBuilder(
+                      listenable: AppContent.instance,
+                      builder: (context, _) {
+                        final unread = AppContent.instance.unread;
+                        if (unread == 0) return const SizedBox.shrink();
+                        return Padding(
+                          padding: const EdgeInsets.only(top: AppSpacing.md),
+                          child: Material(
+                            color: AppColors.surfaceTintOf(context),
+                            borderRadius: BorderRadius.circular(AppRadius.md),
+                            child: ListTile(
+                              leading: Icon(Icons.notifications_active_outlined,
+                                  color: AppColors.accentTextOf(context)),
+                              title: Text(unread == 1
+                                  ? 'Tens 1 notificação nova'
+                                  : 'Tens $unread notificações novas'),
+                              onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                      builder: (_) =>
+                                          const NotificationsView())),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
                     const SizedBox(height: AppSpacing.xl),
+                    const AdSlot('home_banner'),
 
                     // High-impact QR tools moved up (same card style)
                     SectionHeader(title: s.chooseAction),

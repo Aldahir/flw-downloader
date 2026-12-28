@@ -1,0 +1,18 @@
+{% extends "admin/layout.html" %}
+{% block title %}Utilização{% endblock %}
+{% block content %}
+<div class="tabs">{% for n in (7, 30, 90) %}<a href="{{ url_for('admin.insights', days=n) }}" class="{{ 'on' if days == n }}">{{ n }} dias</a>{% endfor %}</div>
+<div class="notice info">Contagens coletivas: não mostram o que cada pessoa fez.</div>
+{% macro meters(title, pairs) %}
+<div class="panel"><h3>{{ title }}</h3>
+{% if pairs %}{% set top = pairs|map(attribute=1)|max %}{% for label, n in pairs %}
+<div class="meter"><span>{{ label }}</span><span><i data-width="{{ (100 * n / top)|round|int if top else 0 }}"></i></span><span>{{ n }}</span></div>{% endfor %}
+{% else %}<p class="session">Ainda sem dados.</p>{% endif %}</div>
+{% endmacro %}
+<div class="grid">
+  {{ meters('Plataforma (pessoas)', data.platforms) }}
+  {{ meters('Frequência de uso (pessoas)', data.frequency) }}
+  {% for key, title in [('screen', 'Ecrãs mais abertos'), ('feature', 'Funcionalidades usadas'), ('theme', 'Tema escolhido'), ('locale', 'Idioma'), ('audio_mode', 'Preferência de áudio'), ('consent', 'Cookies no site')] %}
+  {{ meters(title, data.groups.get(key, [])) }}{% endfor %}
+</div>
+{% endblock %}

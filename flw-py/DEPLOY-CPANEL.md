@@ -89,3 +89,29 @@ Ficheiros envolvidos: `app.py`, `billing.py` e `adminpanel.py`.
 - O `.env` tem de ter `JWT_SECRET_KEY` com pelo menos 16 caracteres aleatórios; sem isso a API não arranca.
 - Registo: 10 contas por hora e por endereço (`REGISTER_MAX_PER_HOUR` para mudar).
 - Pedidos até 8 MB; só `/api/convert/mp3` aceita até 1 GB.
+
+## Administração nova (/admin)
+
+Carregar para a pasta da aplicação, mantendo as subpastas:
+
+- `app.py`, `billing.py`, `email_templates.py`, `store.py`, `appapi.py`, `scheduler.py`
+- `panel/` (todos os `.py`)
+- `templates/` (incluindo `templates/admin/`)
+- `static/css/` e `static/js/`
+
+Depois apagar `adminpanel.py` e reiniciar a aplicação.
+
+No `.env`:
+
+- `ADMIN_PASSWORD` (12 ou mais caracteres): é a do proprietário; entra-se com o email vazio.
+- `COOKIES_UPLOAD_TOKEN` (32 ou mais caracteres, opcional): para `tools/update_cookies.py`.
+- `BACKUP_DIR` (opcional): onde ficam as cópias; por omissão `backups/`, fora das pastas públicas.
+
+Cron Jobs do cPanel, de 5 em 5 minutos (notificações agendadas, emails em fila, cópias):
+
+    cd ~/flw-server && ~/virtualenv/flw-server/3.11/bin/python scheduler.py >> scheduler.log 2>&1
+
+Restaurar uma cópia: extrair o `.tar.gz` e importar `base.sql.gz` no phpMyAdmin (numa base vazia).
+
+Limites: o "tempo real" do dashboard atualiza de 5 em 5 segundos (o Passenger não aceita WebSockets)
+e as notificações aparecem dentro da app, sem aviso com a app fechada.
