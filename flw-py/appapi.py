@@ -28,13 +28,15 @@ QUESTIONS = {
     8: "Qual é o teu prato preferido da infância?",
 }
 PLACEMENTS = {
-    "app_all": "App: todas as vistas", "app_all": "App: carrossel (início, progresso e downloads)",
+    "app_all": "App e site: carrossel",
     "home_banner": "App: só no início", "downloads_banner": "App: só nos downloads", "progress_banner": "App: só no progresso",
     "web_header": "Site: topo", "web_sidebar": "Site: barra lateral", "web_footer": "Site: rodapé",
 }
 # Só se contam estes acontecimentos, com valores curtos; nada de texto livre nem endereços.
 EVENTS = {"screen", "theme", "locale", "audio_mode", "feature", "consent"}
 PLATFORMS = ("android", "ios", "web")
+# Os mesmos nomes da app, mais os que só o site tem.
+SITE_SCREENS = ("home", "downloads", "settings", "api", "ferramentas", "precos", "contacto")
 COOKIE_DOMAINS = ("youtube.com", "google.com", "googlevideo.com")
 MAX_COOKIES_BYTES = 512 * 1024
 
@@ -287,6 +289,16 @@ def register(app, require_jwt, db_run, password_matches, cookie_target):
             name, value = event.get("event"), str(event.get("value") or "")
             if name in EVENTS and re.fullmatch(r"[\w\-]{0,40}", value):
                 count(db_run, name, value)
+        return jsonify({"message": "ok"})
+
+    @app.route("/api/site/visit", methods=["POST"])
+    def api_site_visit():
+        """Visitas sem sessão, contadas só a quem aceitou o aviso de cookies. Sem identificar ninguém."""
+        screen = (request.get_json(silent=True) or {}).get("screen")
+        if screen not in SITE_SCREENS:
+            return jsonify({"error": "Ecrã inválido."}), 400
+        if request.cookies.get("flw_consent") == "accept":
+            count(db_run, "screen", screen, "web")
         return jsonify({"message": "ok"})
 
     @app.route("/api/site/consent", methods=["POST"])

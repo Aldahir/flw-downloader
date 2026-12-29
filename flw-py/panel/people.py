@@ -232,8 +232,8 @@ def routes(panel):
             return panel.done("security", f"A lista tem de incluir o teu endereço ({panel.address()}).", "error")
         old = store.get(db, "security")
         store.put(db, "security", {
-            "idle_minutes": _number("idle_minutes", 2, 240, old["idle_minutes"]),
-            "max_hours": _number("max_hours", 1, 24, old["max_hours"]),
+            "idle_minutes": _number("idle_minutes", 2, 1440, old["idle_minutes"]),
+            "max_hours": _number("max_hours", 1, 72, old["max_hours"]),
             "max_failures": _number("max_failures", 3, 20, old["max_failures"]),
             "lock_minutes": _number("lock_minutes", 1, 1440, old["lock_minutes"]),
             "staff_password_min": _number("staff_password_min", 10, 64, old["staff_password_min"]),

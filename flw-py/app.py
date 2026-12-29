@@ -856,11 +856,16 @@ def _site_data():
 def index():
     """A aplicação web: usa as mesmas rotas /api da app do telemóvel."""
     data = _site_data()  # também atualiza os planos com o que a administração editou
+    carousel, hide_for_paid = [], False
     try:
         billing.load(_db_run)
+        # No site aparecem os anúncios do topo e todos os da app; barra lateral e rodapé têm lugar próprio.
+        header = data["ads"].get("web_header")
+        carousel = ([header] if header else []) + list(appapi.live_ads(_db_run, "", every=True) or [])
+        hide_for_paid = store.get(_db_run, "ads")["hide_for_paid"]
     except pymysql.err.MySQLError:
         pass
-    return render_template("web.html", plans=billing.PLANS, **data)
+    return render_template("web.html", plans=billing.PLANS, carousel=carousel, hide_for_paid=hide_for_paid, **data)
 
 
 @app.route("/docs")

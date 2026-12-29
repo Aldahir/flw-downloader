@@ -73,3 +73,21 @@ textarea { resize: vertical; }
   #wrapper.menu-open #sidebar { display: block; }
   .content-area, header.site-header { padding-left: 16px; padding-right: 16px; }
 }
+
+/* Lista à esquerda e card de edição à parte. */
+.toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; align-items: center; margin-bottom: 14px; }
+.split { display: grid; gap: 14px; align-items: start; }
+.split.editing { grid-template-columns: minmax(0, 1fr) minmax(300px, 420px); }
+.list .row { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px; border-top: 1px solid var(--border); text-decoration: none; color: var(--text); }
+.list .row:hover { background: var(--bg); }
+.list .row.on { background: var(--accent-yellow-bg); }
+.list .row img, .list .nothumb { width: 96px; height: 54px; object-fit: contain; border: 1px solid var(--border); border-radius: 4px; }
+.list .nothumb { display: grid; place-items: center; font-size: 0.66rem; color: var(--muted); }
+.list .info { display: grid; gap: 2px; }
+.list .info small { color: var(--muted); font-size: 0.72rem; }
+.card-edit { position: sticky; top: 12px; }
+.card-head { display: flex; justify-content: space-between; align-items: center; }
+.card-head a { text-decoration: none; color: var(--muted); padding: 4px 8px; }
+.card-edit .preview { display: block; width: 100%; max-height: 180px; object-fit: contain; margin-bottom: 12px; border: 1px solid var(--border); border-radius: 4px; }
+.card-edit .fields { grid-template-columns: 1fr; }
+@media (max-width: 1000px) { .split.editing { grid-template-columns: 1fr; } .card-edit { position: static; order: -1; } }

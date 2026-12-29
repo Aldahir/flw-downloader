@@ -1,4 +1,4 @@
-// Sessão temporizada, confirmações, menu e dashboard com atualização automática.
+// Confirmações, menu e dashboard com atualização automática.
 (() => {
   const wrapper = document.getElementById("wrapper");
   const toggle = document.getElementById("menuToggle");
@@ -16,32 +16,6 @@
 
   // Larguras das barras, calculadas no servidor.
   document.querySelectorAll("[data-width]").forEach((el) => { el.style.width = `${el.dataset.width}%`; });
-
-  // --- tempo de sessão
-  const body = document.body;
-  const idle = Number(body.dataset.idle || 0) * 60;
-  const clock = document.getElementById("sessionClock");
-  const csrf = body.dataset.csrf;
-  if (idle && clock) {
-    let left = idle;
-    let lastPing = Date.now();
-    const touch = () => {
-      left = idle;
-      if (Date.now() - lastPing < 60000) return;
-      lastPing = Date.now();
-      fetch("/admin/ping", { method: "POST", body: new URLSearchParams({ csrf }) }).catch(() => {});
-    };
-    ["pointerdown", "keydown"].forEach((name) => addEventListener(name, touch, { passive: true }));
-    setInterval(() => {
-      left -= 1;
-      if (left <= 0) { location.assign("/admin/"); return; }
-      const m = Math.floor(left / 60);
-      const s = String(left % 60).padStart(2, "0");
-      clock.textContent = left <= 60 ? `A sessão termina em ${s}s. Clica para continuar.` : `Sessão: ${m}:${s}`;
-      clock.classList.toggle("badge", left <= 60);
-      clock.classList.toggle("warning", left <= 60);
-    }, 1000);
-  }
 
   // --- dashboard
   const dashboard = document.getElementById("dashboard");

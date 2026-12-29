@@ -21,7 +21,19 @@ def routes(panel):
     db = panel.db
 
     def show(**extra):
-        return panel.page("ads", "ads", rows=db("SELECT * FROM ads ORDER BY placement, id DESC", (), "all"),
+        rows = db("SELECT * FROM ads ORDER BY placement, id DESC", (), "all")
+        today = store.to_local(store.now()).date()
+        for ad in rows:
+            ad["status"] = (("Inativo", "warning") if not ad["active"]
+                            else ("Agendado", "info") if ad["starts_on"] and ad["starts_on"] > today
+                            else ("Terminado", "error") if ad["ends_on"] and ad["ends_on"] < today
+                            else ("No ar", "success"))
+        draft = extra.get("draft")
+        chosen = str(draft.get("id") if draft else request.args.get("id", ""))
+        current = draft or next((ad for ad in rows if str(ad["id"]) == chosen), None)
+        saved = next((ad for ad in rows if str(ad["id"]) == chosen), None)
+        return panel.page("ads", "ads", rows=rows, current=current, saved=saved,
+                          editing=bool(current) or chosen == "new",
                           placements=appapi.PLACEMENTS, config=store.get(db, "ads"), **extra)
 
     @panel.route("/ads", "ads")

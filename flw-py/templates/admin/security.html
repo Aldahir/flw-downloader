@@ -4,8 +4,8 @@
 <form method="post" action="{{ url_for('admin.security_save') }}" data-confirm="Guardar as definições de segurança?">{{ token() }}
 <h2>Administração</h2>
 <div class="panel"><div class="fields">
-  <label>Sessão expira sem atividade (minutos) <input type="number" name="idle_minutes" min="2" max="240" value="{{ rules.idle_minutes }}"></label>
-  <label>Duração máxima da sessão (horas) <input type="number" name="max_hours" min="1" max="24" value="{{ rules.max_hours }}"></label>
+  <label>Sessão expira sem atividade (minutos) <input type="number" name="idle_minutes" min="2" max="1440" value="{{ rules.idle_minutes }}"></label>
+  <label>Duração máxima da sessão (horas) <input type="number" name="max_hours" min="1" max="72" value="{{ rules.max_hours }}"></label>
   <label>Tentativas antes de bloquear <input type="number" name="max_failures" min="3" max="20" value="{{ rules.max_failures }}"></label>
   <label>Duração do bloqueio (minutos) <input type="number" name="lock_minutes" min="1" max="1440" value="{{ rules.lock_minutes }}"></label>
   <label>Tamanho mínimo da palavra-passe da equipa <input type="number" name="staff_password_min" min="10" max="64" value="{{ rules.staff_password_min }}"></label>

@@ -2,7 +2,7 @@ import { h } from './lib/dom.js';
 import { store, on, emit, prefs } from './lib/store.js';
 import { api } from './lib/api.js';
 import { restore } from './lib/session.js';
-import { loadLimits } from './lib/limits.js';
+import { loadLimits, isPro } from './lib/limits.js';
 import { refreshJobs } from './lib/jobs-sync.js';
 import { toast } from './lib/toast.js';
 import { applyThemePref } from './lib/theme.js';
@@ -53,7 +53,34 @@ let last = '';
 window.addEventListener('hashchange', () => { const k = parse().page; render(); if (k !== last) { window.scrollTo(0, 0); main.focus({ preventScroll: true }); } last = k; });
 // Ao voltar ao separador, traz o que entretanto se fez na app.
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshJobs().catch(() => {}); });
-const track = () => { if (store.user) api('/api/app/events', { body: { events: [{ event: 'screen', value: ctx.route.page }] } }).catch(() => {}); };
+// Contagens coletivas, com os mesmos nomes da app. Sem sessão, só se conta a visita a quem aceitou os cookies.
+const SCREEN = { historico: 'downloads', conta: 'settings' };
+let reported = 0;
+function track() {
+  const screen = SCREEN[ctx.route.page] || ctx.route.page;
+  if (!store.user) return void api('/api/site/visit', { body: { screen } }).catch(() => {});
+  const events = [{ event: 'screen', value: screen }];
+  if (reported !== store.user.id) {
+    reported = store.user.id;
+    events.push({ event: 'theme', value: prefs().theme === 'light' || prefs().theme === 'dark' ? prefs().theme : 'system' },
+      { event: 'locale', value: 'pt' }, { event: 'audio_mode', value: prefs().kind === 'audio' ? 'audio' : 'video' });
+  }
+  api('/api/app/events', { body: { events } }).catch(() => {});
+}
+// Anúncios por baixo do cabeçalho no início e no histórico, a rodar.
+function carousel(hideForPaid) {
+  const box = document.getElementById('carousel');
+  if (!box) return () => {};
+  const items = [...box.querySelectorAll('.ad')], dots = box.querySelector('.carousel-dots');
+  let at = 0;
+  const show = (n) => { at = (n + items.length) % items.length; items.forEach((el, i) => { el.hidden = i !== at; }); [...dots.children].forEach((el, i) => el.setAttribute('aria-current', String(i === at))); };
+  if (items.length > 1) {
+    dots.append(...items.map((_, i) => h('button', { type: 'button', 'aria-label': `Anúncio ${i + 1}`, onclick: () => show(i) })));
+    setInterval(() => { if (!box.matches(':hover, :focus-within') && !document.hidden) show(at + 1); }, 5000);
+  }
+  show(0);
+  return () => { box.hidden = !['home', 'historico'].includes(ctx.route.page) || (hideForPaid && isPro()); };
+}
 
 (async () => {
   const boot = JSON.parse(document.getElementById('boot').textContent);
@@ -62,6 +89,8 @@ const track = () => { if (store.user) api('/api/app/events', { body: { events: [
   try { await restore(); } catch (e) { toast(e.message, 'bad'); }
   document.getElementById('boot-skel')?.remove();
   document.getElementById('app').append(AppHeader(ctx));
+  const ads = carousel(boot.hideAdsForPaid);
+  on('route', ads); on('limits', ads);
   document.getElementById('app-main').append(main);
   last = ctx.route.page; await render(); emit('user');
   let who = store.user?.id;

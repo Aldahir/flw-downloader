@@ -122,11 +122,11 @@ class Access(Base):
 
     def test_session_expires_and_polling_does_not_keep_it_alive(self):
         self.login()
-        old = store.now() - timedelta(minutes=14)
+        old = store.now() - timedelta(minutes=479)
         self.db("UPDATE admin_sessions SET last_seen = %s", (old,))
         self.assertEqual(self.client.get("/admin/live").status_code, 200)
         self.assertEqual(self.db("SELECT MAX(last_seen) AS m FROM admin_sessions", (), "one")["m"], old)
-        self.db("UPDATE admin_sessions SET last_seen = %s", (store.now() - timedelta(minutes=16),))
+        self.db("UPDATE admin_sessions SET last_seen = %s", (store.now() - timedelta(minutes=481),))
         self.assertEqual(self.client.get("/admin/live").status_code, 401)
         self.assertEqual(self.client.get("/admin/users").status_code, 401)
 
@@ -345,7 +345,24 @@ class Content(Base):
         self.client.post(f"/api/ads/{ads['home_banner']['id']}/click")
         row = self.db("SELECT impressions, clicks FROM ads WHERE title = 'Bom'", (), "one")
         self.assertEqual((row["impressions"], row["clicks"]), (1, 1))
-        self.assertIn("Do site", self.client.get("/").text)
+        home = self.client.get("/").text
+        self.assertIn("Do site", home)
+        self.assertIn("Bom", home)  # os anúncios da app também aparecem no site
+        ad = self.db("SELECT id FROM ads WHERE title = 'Bom'", (), "one")["id"]
+        page = self.client.get(f"/admin/ads?id={ad}").text
+        self.assertIn('class="panel card-edit"', page)
+        self.assertNotIn('class="panel card-edit"', self.client.get("/admin/ads").text)
+
+    def test_site_visits_need_consent(self):
+        total = lambda: int(self.db("SELECT COALESCE(SUM(total), 0) AS n FROM usage_events "
+                                    "WHERE event = 'screen' AND platform = 'web'", (), "one")["n"])
+        before = total()
+        self.client.post("/api/site/visit", json={"screen": "home"})
+        self.assertEqual(total(), before)
+        self.client.set_cookie("flw_consent", "accept")
+        self.assertEqual(self.client.post("/api/site/visit", json={"screen": "home"}).status_code, 200)
+        self.assertEqual(self.client.post("/api/site/visit", json={"screen": "outro"}).status_code, 400)
+        self.assertEqual(total(), before + 1)
 
     def test_blocked_content(self):
         auth, _, _ = self.account()

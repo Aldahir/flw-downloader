@@ -117,7 +117,7 @@ class Panel:
             f"admin/{template}.html", tab=tab, admin=admin, allowed=allowed,
             menu=[(group, items) for group, items in menu if items],
             csrf=g.sess["csrf"] if g.get("sess") else "", notice=notice or self.read_flash(),
-            idle=int(store.get(self.db, "security")["idle_minutes"]), local=store.to_local, **context), code
+            local=store.to_local, **context), code
 
     def route(self, rule, permission, methods=("GET",)):
         """Regista uma rota que exige sessão e o privilégio indicado."""

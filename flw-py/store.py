@@ -14,7 +14,7 @@ _ready = set()
 
 DEFAULTS = {
     "security": {
-        "idle_minutes": 15, "max_hours": 8, "max_failures": 5, "lock_minutes": 15, "staff_password_min": 12,
+        "idle_minutes": 480, "max_hours": 12, "max_failures": 5, "lock_minutes": 15, "staff_password_min": 12,
         "allowed_ips": "", "app_login_failures": 8, "app_register_per_hour": 10,
         "allow_registrations": True, "maintenance": False, "ask_security_questions": True,
     },

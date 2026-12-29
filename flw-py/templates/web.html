@@ -22,7 +22,10 @@
 </div>
 <div id="app"></div>
 {% if site.announcement %}<div class="wrap"><p class="msg warn announce" role="status">{{ site.announcement }}</p></div>{% endif %}
-{% if ads.web_header %}{% with ad = ads.web_header %}{% include "_ad.html" %}{% endwith %}{% endif %}
+{% if carousel %}<div id="carousel" class="wrap carousel" hidden>
+  <div class="carousel-track">{% for ad in carousel %}{% include "_ad.html" %}{% endfor %}</div>
+  <div class="carousel-dots"></div>
+</div>{% endif %}
 <div id="app-main"></div>
 {% if ads.web_sidebar %}{% with ad = ads.web_sidebar %}{% include "_ad.html" %}{% endwith %}{% endif %}
 {% if ads.web_footer %}{% with ad = ads.web_footer %}{% include "_ad.html" %}{% endwith %}{% endif %}
@@ -43,7 +46,7 @@
   </div>
 </footer>
 {% include "_consent.html" %}
-<script type="application/json" id="boot">{{ {"site": {"brand": brand, "title": title}, "plans": plans} | tojson }}</script>
+<script type="application/json" id="boot">{{ {"site": {"brand": brand, "title": title}, "plans": plans, "hideAdsForPaid": hide_for_paid} | tojson }}</script>
 <script type="module" src="{{ url_for('static', filename='web/js/main.js') }}"></script>
 <script src="{{ url_for('static', filename='js/site.js') }}"></script>
 {% for src in scripts %}<script src="{{ src }}" defer></script>{% endfor %}
