@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../app_version.dart';
 import '../controllers/app_settings_controller.dart';
+import 'platform_bridge.dart';
 
 /// A versão mais recente publicada no servidor.
 class Release {
@@ -66,6 +67,19 @@ class UpdateService {
   /// A app só se instala sozinha em Android; no iOS mostra apenas as novidades.
   static bool get canInstall => Platform.isAndroid;
 
+  /// O APK certo para este telemóvel: o de 64 bits sempre que ele o aceite,
+  /// mesmo que a app instalada seja a de 32.
+  static Future<({String model, String abi})> device() async {
+    final info = await PlatformBridge.instance.deviceInfo();
+    final abis = info?.abis ?? const <String>[];
+    final abi = abis.contains('arm64-v8a')
+        ? 'arm64-v8a'
+        : abis.contains('armeabi-v7a') || Abi.current() == Abi.androidArm
+            ? 'armeabi-v7a'
+            : 'arm64-v8a';
+    return (model: info?.model ?? '', abi: abi);
+  }
+
   static Dio _client() => Dio(
         BaseOptions(
           baseUrl: AppSettingsController.instance.apiBaseUrl,
@@ -76,7 +90,7 @@ class UpdateService {
 
   static Future<({UpdateState state, Release? release, String owner})>
       check() async {
-    final abi = Abi.current() == Abi.androidArm ? 'armeabi-v7a' : 'arm64-v8a';
+    final abi = (await device()).abi;
     try {
       final res = await _client().get<Map<String, dynamic>>(
         '/api/app/version',

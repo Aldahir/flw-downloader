@@ -8,7 +8,6 @@ import '../models/media_models.dart';
 import '../services/api_service.dart';
 import '../services/download_manager.dart';
 import '../widgets/download_progress_card.dart';
-import '../widgets/media_item_card.dart';
 import 'now_playing_audio_view.dart';
 import 'now_playing_video_view.dart';
 import '../theme/app_tokens.dart';
@@ -68,6 +67,8 @@ class _VideoDownloaderViewState extends State<VideoDownloaderView> {
   bool _fetching = false;
   bool _downloading = false;
   String? _jobId;
+  /// Link do download em curso; o cartão de progresso substitui o da pré-visualização.
+  String? _jobUrl;
   String? _infoUrl;
   String? _mediaTitle;
   String? _mediaDuration;
@@ -104,6 +105,7 @@ class _VideoDownloaderViewState extends State<VideoDownloaderView> {
     _selectedPlatform = widget.initialPlatform;
     _urlController = TextEditingController(text: widget.initialUrl ?? '');
     _urlController.addListener(_onUrlChanged);
+    AppSettingsController.instance.addListener(_onDownloadsChanged);
     if (widget.initialInfo != null) {
       _infoUrl = _urlController.text.trim();
       _applyInfo(widget.initialInfo!);
@@ -112,6 +114,7 @@ class _VideoDownloaderViewState extends State<VideoDownloaderView> {
 
   @override
   void dispose() {
+    AppSettingsController.instance.removeListener(_onDownloadsChanged);
     _urlController.dispose();
     super.dispose();
   }
@@ -131,46 +134,93 @@ class _VideoDownloaderViewState extends State<VideoDownloaderView> {
     });
   }
 
-  void _openPlayer(MediaItem item) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => item.type.isAudio
-            ? NowPlayingAudioView(item: item)
-            : NowPlayingVideoView(item: item),
+  /// Deixa o ecrã como novo, sem campo focado.
+  void _reset() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    _jobId = null;
+    _jobUrl = null;
+    _info = null;
+    _infoUrl = null;
+    _urlController.clear();
+    setState(() {
+      _mediaTitle = null;
+      _mediaDuration = null;
+      _mediaPlatformLabel = null;
+      _apiQualities = null;
+      _entries = null;
+      _selected.clear();
+      _selectedQualityIndex = 0;
+      _playlistHeight = null;
+      _selectedPlatform = widget.initialPlatform;
+      _audio = widget.isAudioMode;
+    });
+  }
+
+  /// O download pedido aqui chegou ao telemóvel: limpa o formulário.
+  void _onDownloadsChanged() {
+    final jobId = _jobId;
+    if (jobId == null || !mounted) return;
+    final item = AppSettingsController.instance.downloads
+        .where((e) => e.id == jobId)
+        .firstOrNull;
+    if (item == null) return;
+    // Se entretanto já se está a preparar outro link, esse fica.
+    if (_urlController.text.trim() == _jobUrl) {
+      _reset();
+    } else {
+      setState(() => _jobId = _jobUrl = null);
+    }
+    final navigator = Navigator.of(context);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        content: const Text('Download concluído.'),
+        action: SnackBarAction(
+          label: 'Abrir',
+          onPressed: () => navigator.push(
+            MaterialPageRoute(
+              builder: (_) => item.type.isAudio
+                  ? NowPlayingAudioView(item: item)
+                  : NowPlayingVideoView(item: item),
+            ),
+          ),
+        ),
       ),
     );
   }
 
+  /// `true` enquanto o link do campo está a ser descarregado.
+  bool get _jobIsCurrent =>
+      _jobId != null &&
+      _urlController.text.trim() == _jobUrl &&
+      AppSettingsController.instance.activeTasks.any((t) => t.id == _jobId);
+
   /// Progresso do download pedido neste ecrã.
   Widget _buildCurrentJob() {
-    final jobId = _jobId;
-    if (jobId == null) return const SizedBox.shrink();
-    final controller = AppSettingsController.instance;
-    return ListenableBuilder(
-      listenable: controller,
-      builder: (context, _) {
-        final task = controller.activeTasks
-            .where((t) => t.id == jobId)
-            .firstOrNull;
-        final item = controller.downloads
-            .where((e) => e.id == jobId)
-            .firstOrNull;
-        if (task == null && item == null) return const SizedBox.shrink();
-        return Padding(
-          padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-          child: task != null
-              ? DownloadProgressCard(
-                  task: task,
-                  onRetry: () async {
-                    final message = await DownloadManager.instance.retry(task);
-                    if (context.mounted) _notify(message);
-                  },
-                  onCancel: () => DownloadManager.instance.cancel(task.id),
-                )
-              : MediaItemCard(item: item!, onTap: () => _openPlayer(item)),
-        );
-      },
+    final task = AppSettingsController.instance.activeTasks
+        .where((t) => t.id == _jobId)
+        .firstOrNull;
+    if (task == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+      child: DownloadProgressCard(
+        task: task,
+        onRetry: () => _retry(task),
+        onCancel: () => DownloadManager.instance.cancel(task.id),
+      ),
     );
+  }
+
+  Future<void> _retry(DownloadTask task) async {
+    final message = await DownloadManager.instance.retry(task);
+    if (!mounted) return;
+    // Um novo pedido tem outro id: o cartão passa a segui-lo.
+    final tasks = AppSettingsController.instance.activeTasks;
+    if (!tasks.any((t) => t.id == task.id)) {
+      final next = tasks.where((t) => t.sourceUrl == task.sourceUrl).firstOrNull;
+      if (next != null) setState(() => _jobId = next.id);
+    }
+    _notify(message);
   }
 
   void _notify(String message) {
@@ -232,6 +282,7 @@ class _VideoDownloaderViewState extends State<VideoDownloaderView> {
     }
     if (!mounted) return;
     setState(() => _downloading = false);
+    if (error == null) _reset();
     _notify(error ?? '$added downloads pedidos. Acompanha em Downloads.');
   }
 
@@ -452,6 +503,7 @@ class _VideoDownloaderViewState extends State<VideoDownloaderView> {
     }
 
     final chosen = _qualities[_selectedQualityIndex];
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _downloading = true);
     final res = await DownloadManager.instance.start(
       url: url,
@@ -469,21 +521,31 @@ class _VideoDownloaderViewState extends State<VideoDownloaderView> {
     if (!mounted) return;
     setState(() {
       _downloading = false;
-      _jobId = res.jobId ?? _jobId;
+      if (res.jobId != null) {
+        _jobId = res.jobId;
+        _jobUrl = url;
+      }
     });
     if (res.jobId == null) _notify(res.message);
   }
 
   @override
   Widget build(BuildContext context) {
-    final title = _audio ? 'Descarregar MP3' : 'Descarregar vídeo';
+    return ListenableBuilder(
+      listenable: AppSettingsController.instance,
+      builder: (context, _) => _buildScreen(context),
+    );
+  }
+
+  Widget _buildScreen(BuildContext context) {
+    final busy = _jobIsCurrent;
 
     return Scaffold(
       backgroundColor: AppColors.bgOf(context),
       body: SafeArea(
         child: Column(
           children: [
-            VidSnapAppBar(title: title),
+            const VidSnapAppBar(title: 'Descarregar'),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(
@@ -584,7 +646,7 @@ class _VideoDownloaderViewState extends State<VideoDownloaderView> {
                     _buildCurrentJob(),
 
                     // Media preview card (live API data only)
-                    if (_mediaTitle != null) ...[
+                    if (_mediaTitle != null && !busy) ...[
                       Container(
                         padding: const EdgeInsets.all(AppSpacing.md),
                         decoration: BoxDecoration(
@@ -714,6 +776,8 @@ class _VideoDownloaderViewState extends State<VideoDownloaderView> {
                 child: GradientButton(
                   label: _downloading
                       ? 'A iniciar...'
+                      : busy
+                      ? 'A descarregar…'
                       : (_audio
                             ? 'Descarregar MP3'
                             : 'Descarregar vídeo'),
@@ -721,7 +785,7 @@ class _VideoDownloaderViewState extends State<VideoDownloaderView> {
                   gradient: _audio
                       ? AppColors.audioGradient
                       : AppColors.brandGradient,
-                  onPressed: _downloading ? null : _startDownload,
+                  onPressed: _downloading || busy ? null : _startDownload,
                 ),
               ),
           ],

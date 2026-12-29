@@ -27,7 +27,8 @@ QUESTIONS = {
     8: "Qual é o teu prato preferido da infância?",
 }
 PLACEMENTS = {
-    "home_banner": "App: início", "downloads_banner": "App: downloads", "progress_banner": "App: progresso",
+    "app_all": "App: todas as vistas", "app_all": "App: carrossel (início, progresso e downloads)",
+    "home_banner": "App: só no início", "downloads_banner": "App: só nos downloads", "progress_banner": "App: só no progresso",
     "web_header": "Site: topo", "web_sidebar": "Site: barra lateral", "web_footer": "Site: rodapé",
 }
 # Só se contam estes acontecimentos, com valores curtos; nada de texto livre nem endereços.
@@ -84,22 +85,25 @@ def blocked_reason(db_run, url, title=""):
     return None
 
 
-def live_ads(db_run, prefix, count_view=True):
+def live_ads(db_run, prefix, count_view=True, every=False):
     """Um anúncio ativo por posição (`prefix` é 'web_' ou '' para a app)."""
     if not store.get(db_run, "ads")["enabled"]:
         return {}
     today = store.to_local(store.now()).date()
-    found = {}
+    found, items = {}, []
     for ad in db_run("SELECT id, placement, title, image_url, link_url FROM ads WHERE active = 1 "
                      "AND (starts_on IS NULL OR starts_on <= %s) AND (ends_on IS NULL OR ends_on >= %s) "
                      "ORDER BY RAND()", (today, today), "all"):
         is_web = ad["placement"].startswith("web_")
         if is_web == (prefix == "web_"):
             found.setdefault(ad["placement"], ad)
-    if count_view and found:
-        ids = [a["id"] for a in found.values()]
+            items.append(ad)
+    shown = items if every else list(found.values())
+    if count_view and shown:
+        ids = [a["id"] for a in shown]
         db_run(f"UPDATE ads SET impressions = impressions + 1 WHERE id IN ({','.join(['%s'] * len(ids))})", ids)
-    return found
+    # `every` dá a lista completa (carrossel); sem ele, um anúncio por posição.
+    return sorted(items, key=lambda a: a["id"]) if every else found
 
 
 def valid_cookie_file(data):
@@ -187,8 +191,11 @@ def register(app, require_jwt, db_run, password_matches, cookie_target):
     def api_app_ads():
         config = store.get(db_run, "ads")
         if config["hide_for_paid"] and billing.plan_of(db_run, g.current_user["id"]) != "free":
-            return jsonify({"ads": {}})
-        return jsonify({"ads": live_ads(db_run, "")})
+            return jsonify({"ads": {}, "items": []})
+        items = live_ads(db_run, "", every=True)
+        # `ads` continua a servir a versão 1.1.0 da app, que só mostra um por posição.
+        single = {a["placement"]: a for a in items}
+        return jsonify({"ads": single, "items": items})
 
     @app.route("/api/ads/<int:ad_id>/click", methods=["POST"])
     def api_ad_click(ad_id):

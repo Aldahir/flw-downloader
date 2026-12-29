@@ -580,8 +580,12 @@ void main() {
       if (find.text('Mais tarde').evaluate().isNotEmpty) {
         await text('Mais tarde');
       }
-      await until(find.text('Últimos 5 downloads'));
+      // O carrossel empurra o histórico para baixo do ecrã; o campo do link está sempre à vista.
+      await until(find.byType(TextField));
       await tap(find.byTooltip('Perfil'));
+      await text('Conta e Segurança');
+      await tester.scrollUntilVisible(find.text('Eliminar conta'), 250,
+          scrollable: find.byType(Scrollable).hitTestable().first);
       await text('Eliminar conta');
       await tester.enterText(find.byType(TextField).last, password);
       await tap(find.byType(FilledButton).last);

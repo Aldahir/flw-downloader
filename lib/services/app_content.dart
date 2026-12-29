@@ -12,7 +12,7 @@ class AppContent extends ChangeNotifier {
 
   static final AppContent instance = AppContent._();
 
-  Map<String, dynamic> ads = const {};
+  List<Map<String, dynamic>> adItems = const [];
   List<Map<String, dynamic>> notifications = const [];
   List<Map<String, dynamic>> questions = const [];
   bool askSecurityQuestions = false;
@@ -49,8 +49,11 @@ class AppContent extends ChangeNotifier {
           if (q is Map) Map<String, dynamic>.from(q),
       ];
     }
-    if (adData?['ads'] is Map) {
-      ads = Map<String, dynamic>.from(adData!['ads'] as Map);
+    if (adData?['items'] is List) {
+      adItems = [
+        for (final a in adData!['items'] as List)
+          if (a is Map) Map<String, dynamic>.from(a),
+      ];
     }
     if (feed != null) {
       notifications = [
@@ -102,7 +105,7 @@ class AppContent extends ChangeNotifier {
     _flush = null;
     _events.clear();
     _reportedPreferences = false;
-    ads = const {};
+    adItems = const [];
     notifications = const [];
     unread = 0;
     notifyListeners();

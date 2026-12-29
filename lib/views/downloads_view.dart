@@ -5,7 +5,7 @@ import '../l10n/app_strings.dart';
 import '../models/media_models.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/account_icon_button.dart';
-import '../widgets/ad_slot.dart';
+import '../widgets/ad_carousel.dart';
 import '../widgets/app_header.dart';
 import '../widgets/media_action_dialog.dart';
 import '../widgets/media_item_card.dart';
@@ -115,6 +115,8 @@ class _DownloadsViewState extends State<DownloadsView> {
                   ],
                 ),
 
+                const SizedBox(height: AppSpacing.lg),
+                const AdCarousel('downloads_banner'),
                 if (_showSearch) ...[
                   const SizedBox(height: AppSpacing.md),
                   Container(
@@ -152,8 +154,6 @@ class _DownloadsViewState extends State<DownloadsView> {
                   onChanged: (index) => setState(() => _filterIndex = index),
                 ),
                 const SizedBox(height: AppSpacing.lg),
-
-                const AdSlot('downloads_banner'),
 
                 // Real persisted storage usage card
                 Container(

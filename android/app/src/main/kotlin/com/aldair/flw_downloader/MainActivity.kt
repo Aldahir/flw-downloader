@@ -79,6 +79,22 @@ class MainActivity : AudioServiceActivity() {
                         }
                         result.success(null)
                     }
+                    "deviceInfo" -> result.success(
+                        mapOf(
+                            "model" to listOf(Build.MANUFACTURER.replaceFirstChar { it.uppercase() }, Build.MODEL)
+                                .joinToString(" "),
+                            "abis" to Build.SUPPORTED_ABIS.toList(),
+                        ),
+                    )
+                    "openNotificationSettings" -> {
+                        if (Build.VERSION.SDK_INT >= 26) {
+                            startActivity(
+                                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                    .putExtra(Settings.EXTRA_APP_PACKAGE, packageName),
+                            )
+                        }
+                        result.success(Build.VERSION.SDK_INT >= 26)
+                    }
                     "notify" -> {
                         notify(
                             call.argument<Int>("id") ?: 0,

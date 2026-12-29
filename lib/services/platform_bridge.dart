@@ -150,6 +150,20 @@ class PlatformBridge {
 
   Future<void> requestNotifications() => _call<void>('requestNotifications');
 
+  /// Nome do telemóvel e arquiteturas que aceita, a preferida primeiro.
+  Future<({String model, List<String> abis})?> deviceInfo() async {
+    final map = await _call<Map<Object?, Object?>>('deviceInfo');
+    if (map == null) return null;
+    return (
+      model: '${map['model'] ?? ''}',
+      abis: [for (final abi in map['abis'] as List? ?? const []) '$abi'],
+    );
+  }
+
+  /// Abre as definições de notificações da app; `false` se não houver.
+  Future<bool> openNotificationSettings() async =>
+      await _call<bool>('openNotificationSettings') ?? false;
+
   Future<void> notify({
     required String key,
     required String title,

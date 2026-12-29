@@ -3,11 +3,15 @@ import 'package:flutter/material.dart';
 import '../controllers/app_settings_controller.dart';
 import '../l10n/app_strings.dart';
 import '../services/api_service.dart';
+import '../services/platform_bridge.dart';
+import '../app_version.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/app_header.dart';
+import '../widgets/surface_card.dart';
 import '../widgets/user_avatar.dart';
 import 'account_security_view.dart';
 import 'legal_view.dart';
+import 'notifications_view.dart';
 import 'plans_view.dart';
 
 /// Confirma e termina a sessão neste telemóvel, sem esperar pelo servidor.
@@ -79,19 +83,31 @@ Future<void> confirmDeleteAccount(BuildContext context) async {
   );
 }
 
-/// User profile screen with stats, sign out, and delete account confirmation.
+/// Perfil: foto, contadores, atalhos da conta e versão da app.
 class ProfileView extends StatelessWidget {
   const ProfileView({super.key});
+
+  /// No Android abre as definições de notificações da app; nos outros
+  /// sistemas mostra os avisos.
+  Future<void> _manageNotifications(BuildContext context) async {
+    final navigator = Navigator.of(context);
+    if (await PlatformBridge.instance.openNotificationSettings()) return;
+    navigator.push(
+      MaterialPageRoute(builder: (_) => const NotificationsView()),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
     final controller = AppSettingsController.instance;
 
+    void open(Widget view) =>
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => view));
+
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
-
         return Scaffold(
           backgroundColor: AppColors.bgOf(context),
           body: SafeArea(
@@ -102,163 +118,120 @@ class ProfileView extends StatelessWidget {
                   trailing: const SizedBox(width: 38),
                 ),
                 Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.lg,
-                      AppSpacing.md,
-                      AppSpacing.lg,
-                      AppSpacing.xxl,
-                    ),
-                    children: [
-                      // Profile summary card
-                      Container(
-                        padding: const EdgeInsets.all(AppSpacing.xl),
-                        decoration: BoxDecoration(
-                          color: AppColors.surfaceOf(context),
-                          borderRadius: BorderRadius.circular(AppRadius.xl),
-                          border:
-                              Border.all(color: AppColors.borderOf(context)),
+                  // O rodapé fica no fundo quando sobra espaço.
+                  child: CustomScrollView(
+                    slivers: [
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.lg,
+                          AppSpacing.md,
+                          AppSpacing.lg,
+                          0,
                         ),
-                        child: Column(
+                        sliver: SliverList.list(
                           children: [
-                            const UserAvatar(size: 72, editable: true),
-                            const SizedBox(height: AppSpacing.md),
-                            Text(
-                              controller.userName,
-                              style: Theme.of(context).textTheme.titleLarge,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              controller.userEmail,
-                              style: Theme.of(context).textTheme.bodySmall,
+                            SurfaceCard(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.md,
+                                  vertical: AppSpacing.xl,
+                                ),
+                                child: Column(
+                                  children: [
+                                    const UserAvatar(size: 84, editable: true),
+                                    const SizedBox(height: AppSpacing.md),
+                                    Text(
+                                      controller.userName,
+                                      textAlign: TextAlign.center,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleLarge,
+                                    ),
+                                    const SizedBox(height: AppSpacing.xl),
+                                    Row(
+                                      children: [
+                                        _Stat(
+                                          label: s.navDownloads,
+                                          value: controller.downloads.length,
+                                        ),
+                                        _Stat(
+                                          label: 'Gostos',
+                                          value: controller.likedIds.length,
+                                        ),
+                                        _Stat(
+                                          label: 'Guardados',
+                                          value:
+                                              controller.watchLaterIds.length,
+                                        ),
+                                        _Stat(
+                                          label: 'Legendas',
+                                          value: controller.transcribedCount,
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
                             const SizedBox(height: AppSpacing.lg),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                              children: [
-                                _StatChip(
-                                  label: s.navDownloads,
-                                  value: '${controller.downloads.length}',
-                                ),
-                                _StatChip(
-                                  label: s.actionLike,
-                                  value: '${controller.likedIds.length}',
-                                ),
-                                _StatChip(
-                                  label: s.actionSaveLater,
-                                  value: '${controller.watchLaterIds.length}',
-                                ),
-                              ],
+                            SurfaceCard(
+                              child: Column(
+                                children: [
+                                  _Entry(
+                                    icon: Icons.manage_accounts_outlined,
+                                    title: 'Conta e Segurança',
+                                    subtitle: 'Alterar dados e palavra-passe',
+                                    onTap: () =>
+                                        open(const AccountSecurityView()),
+                                  ),
+                                  const CardDivider(),
+                                  _Entry(
+                                    icon: Icons.workspace_premium_outlined,
+                                    title: 'Planos e Preços',
+                                    subtitle: 'Gratuito · Pro Base, Plus e Max',
+                                    onTap: () => open(const PlansView()),
+                                  ),
+                                  const CardDivider(),
+                                  _Entry(
+                                    icon: Icons.privacy_tip_outlined,
+                                    title: s.privacyTitle,
+                                    onTap: () => open(const LegalView(
+                                      docType: LegalDocType.privacy,
+                                    )),
+                                  ),
+                                  const CardDivider(),
+                                  _Entry(
+                                    icon: Icons.notifications_none_rounded,
+                                    title: 'Gerir Notificações',
+                                    onTap: () => _manageNotifications(context),
+                                  ),
+                                  const CardDivider(),
+                                  _Entry(
+                                    icon: Icons.logout_rounded,
+                                    title: s.signOut,
+                                    chevron: false,
+                                    color: AppColors.textOf(context),
+                                    onTap: () => confirmSignOut(context),
+                                  ),
+                                ],
+                              ),
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(height: AppSpacing.lg),
-
-                      // Account actions
-                      Container(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(AppRadius.lg),
-                          border:
-                              Border.all(color: AppColors.borderOf(context)),
-                        ),
-                        child: Material(
-                          color: AppColors.surfaceOf(context),
-                          borderRadius: BorderRadius.circular(AppRadius.lg),
-                          clipBehavior: Clip.antiAlias,
-                          child: Column(
-                            children: [
-                              ListTile(
-                                leading: Icon(
-                                  Icons.manage_accounts_outlined,
-                                  color: AppColors.accentTextOf(context),
-                                ),
-                                title: const Text('Conta e Segurança'),
-                                subtitle: const Text(
-                                  'Alterar dados e palavra-passe',
-                                  style: TextStyle(fontSize: 11.5),
-                                ),
-                                trailing:
-                                    const Icon(Icons.chevron_right_rounded),
-                                onTap: () => Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) => const AccountSecurityView(),
-                                  ),
-                                ),
-                              ),
-                              Divider(
-                                height: 1,
-                                color: AppColors.borderOf(context),
-                              ),
-                              ListTile(
-                                leading: Icon(
-                                  Icons.workspace_premium_outlined,
-                                  color: AppColors.accentTextOf(context),
-                                ),
-                                title: const Text('Planos e Preços'),
-                                subtitle: const Text(
-                                  'Gratuito · Pro Base, Plus e Max (Kz)',
-                                  style: TextStyle(fontSize: 11.5),
-                                ),
-                                trailing:
-                                    const Icon(Icons.chevron_right_rounded),
-                                onTap: () => Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) => const PlansView(),
-                                  ),
-                                ),
-                              ),
-                              Divider(
-                                height: 1,
-                                color: AppColors.borderOf(context),
-                              ),
-                              ListTile(
-                                leading: Icon(
-                                  Icons.privacy_tip_outlined,
-                                  color: AppColors.accentTextOf(context),
-                                ),
-                                title: Text(s.privacyTitle),
-                                trailing:
-                                    const Icon(Icons.chevron_right_rounded),
-                                onTap: () => Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) => const LegalView(
-                                      docType: LegalDocType.privacy,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              Divider(
-                                height: 1,
-                                color: AppColors.borderOf(context),
-                              ),
-                              ListTile(
-                                leading: Icon(
-                                  Icons.logout_rounded,
-                                  color: AppColors.textOf(context),
-                                ),
-                                title: Text(s.signOut),
-                                onTap: () => confirmSignOut(context),
-                              ),
-                              Divider(
-                                height: 1,
-                                color: AppColors.borderOf(context),
-                              ),
-                              ListTile(
-                                leading: const Icon(
-                                  Icons.delete_forever_rounded,
-                                  color: AppColors.danger,
-                                ),
-                                title: Text(
-                                  s.deleteAccount,
-                                  style: const TextStyle(
-                                    color: AppColors.danger,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                onTap: () => confirmDeleteAccount(context),
-                              ),
-                            ],
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: Align(
+                          alignment: Alignment.bottomCenter,
+                          child: Padding(
+                            padding: const EdgeInsets.all(AppSpacing.lg),
+                            child: Text(
+                              'Versão ${AppVersion.name} • Build ${AppVersion.build}\n'
+                              'FLW Downloader • Todos os direitos reservados\n'
+                              '${AppVersion.releaseYear} ${AppVersion.owner}',
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
                           ),
                         ),
                       ),
@@ -274,39 +247,76 @@ class ProfileView extends StatelessWidget {
   }
 }
 
-class _StatChip extends StatelessWidget {
-  const _StatChip({required this.label, required this.value});
+class _Entry extends StatelessWidget {
+  const _Entry({
+    required this.icon,
+    required this.title,
+    required this.onTap,
+    this.subtitle,
+    this.chevron = true,
+    this.color,
+  });
 
-  final String label;
-  final String value;
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final bool chevron;
+  final Color? color;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            color: AppColors.accentTextOf(context),
-          ),
-        ),
-        const SizedBox(height: 2),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 88),
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
+    final subtitle = this.subtitle;
+    return ListTile(
+      minTileHeight: 60,
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.xs,
+      ),
+      leading: Icon(icon, color: color ?? AppColors.accentTextOf(context)),
+      title: Text(title),
+      subtitle: subtitle == null
+          ? null
+          : Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+      trailing: chevron ? const Icon(Icons.chevron_right_rounded) : null,
+      onTap: onTap,
+    );
+  }
+}
+
+/// Um contador do cartão do perfil; os quatro repartem a largura.
+class _Stat extends StatelessWidget {
+  const _Stat({required this.label, required this.value});
+
+  final String label;
+  final int value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Column(
+        children: [
+          Text(
+            '$value',
             style: TextStyle(
-              fontSize: 11,
-              color: AppColors.mutedOf(context),
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              color: AppColors.accentTextOf(context),
             ),
           ),
-        ),
-      ],
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.mutedOf(context),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
