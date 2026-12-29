@@ -29,6 +29,18 @@ DEFAULT_PAGES = {
 }
 
 
+def save_image(upload):
+    """Guarda uma imagem enviada e devolve o nome; `None` se não for PNG, JPG, GIF ou WebP até 2 MB."""
+    data = upload.read(MAX_IMAGE + 1) if upload else b""
+    ext = next((e for magic, e in IMAGE_TYPES.items() if data.startswith(magic)), None)
+    if not ext or len(data) > MAX_IMAGE:
+        return None
+    MEDIA_DIR.mkdir(parents=True, exist_ok=True)
+    name = f"{secrets.token_hex(8)}.{ext}"
+    (MEDIA_DIR / name).write_bytes(data)
+    return name
+
+
 def markdown(text):
     """Um subconjunto seguro: títulos, listas, negrito, ligações https e imagens do site."""
     def inline(value):
@@ -201,13 +213,8 @@ def routes(panel):
                 (MEDIA_DIR / name).unlink(missing_ok=True)
                 panel.audit("imagem apagada", name)
             return panel.done("site", "Imagem apagada.")
-        upload = request.files.get("file")
-        data = upload.read(MAX_IMAGE + 1) if upload else b""
-        ext = next((e for magic, e in IMAGE_TYPES.items() if data.startswith(magic)), None)
-        if not ext or len(data) > MAX_IMAGE:
+        name = save_image(request.files.get("file"))
+        if not name:
             return panel.done("site", "Escolhe uma imagem PNG, JPG, GIF ou WebP até 2 MB.", "error")
-        MEDIA_DIR.mkdir(parents=True, exist_ok=True)
-        name = f"{secrets.token_hex(8)}.{ext}"
-        (MEDIA_DIR / name).write_bytes(data)
         panel.audit("imagem carregada", name)
         return panel.done("site", f"Imagem carregada: /site-media/{name}")

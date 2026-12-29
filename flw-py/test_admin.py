@@ -401,6 +401,24 @@ class Releases(Base):
         self.assertEqual(list((TMP / "releases").glob("*")) if (TMP / "releases").exists() else [], [])
 
 
+class AdImages(Base):
+    def test_upload_image_and_explain_a_server_path(self):
+        self.login()
+        fields = {"title": "Coro", "placement": "home_banner", "active": "1"}
+        res = self.post("/admin/ads/save", image_url="/mnt/home101/a.png", **fields)
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("caminho de pastas", res.text)
+        self.assertIn('value="Coro"', res.text)
+        png = b"\x89PNG\r\n\x1a\n" + b"0" * 20
+        self.post("/admin/ads/save", image_url="", image_file=(io.BytesIO(png), "a.png"), **fields)
+        ad = self.db("SELECT image_url FROM ads", (), "one")
+        self.assertRegex(ad["image_url"], r"^/site-media/[a-f0-9]{16}\.png$")
+        res = self.client.get(ad["image_url"])
+        self.assertEqual(res.data, png)
+        res.close()
+        (site.MEDIA_DIR / ad["image_url"].rsplit("/", 1)[1]).unlink()
+
+
 class Operations(Base):
     def test_backup_can_be_restored(self):
         _, uid, _ = self.account()

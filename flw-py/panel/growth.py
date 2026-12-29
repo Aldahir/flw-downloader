@@ -6,6 +6,8 @@ from flask import abort, request
 import appapi
 import store
 
+from .site import save_image
+
 
 def _https(value):
     """Endereço https, caminho do próprio site, ou vazio."""
@@ -18,18 +20,40 @@ def _https(value):
 def routes(panel):
     db = panel.db
 
+    def show(**extra):
+        return panel.page("ads", "ads", rows=db("SELECT * FROM ads ORDER BY placement, id DESC", (), "all"),
+                          placements=appapi.PLACEMENTS, config=store.get(db, "ads"), **extra)
+
     @panel.route("/ads", "ads")
     def ads():
-        return panel.page("ads", "ads", rows=db("SELECT * FROM ads ORDER BY placement, id DESC", (), "all"),
-                          placements=appapi.PLACEMENTS, config=store.get(db, "ads"))
+        return show()
 
     @panel.route("/ads/save", "ads", methods=("POST",))
     def ad_save():
         form = request.form
         title, placement = form.get("title", "").strip(), form.get("placement")
         image, link = _https(form.get("image_url", "")), _https(form.get("link_url", ""))
-        if not title or placement not in appapi.PLACEMENTS or image is None or link is None:
-            return panel.done("ads", "Indica título, posição e endereços https.", "error")
+        upload = request.files.get("image_file")
+        problem = None
+        if not title:
+            problem = "Falta o título."
+        elif placement not in appapi.PLACEMENTS:
+            problem = "Escolhe a posição."
+        elif link is None:
+            problem = "A ligação tem de começar por https://."
+        elif upload and upload.filename:
+            name = save_image(upload)
+            image = f"/site-media/{name}" if name else None
+            problem = None if name else "A imagem tem de ser PNG, JPG, GIF ou WebP até 2 MB."
+        elif image is None:
+            problem = ("Na imagem, um caminho de pastas do servidor não serve. Carrega o ficheiro em "
+                       "«Carregar imagem» ou cola um endereço que comece por https://.")
+        if problem:
+            # Devolve o que foi escrito, para não ser preciso repetir tudo.
+            fields = ("id", "title", "placement", "image_url", "link_url", "starts_on", "ends_on")
+            draft = {k: form.get(k, "") for k in fields}
+            draft["active"] = form.get("active") == "1"
+            return show(notice=("error", problem), draft=draft, code=400)
         dates = [form.get(k) or None for k in ("starts_on", "ends_on")]
         values = [title[:120], placement, image, link, int(form.get("active") == "1"), *dates]
         ad_id = form.get("id", type=int)

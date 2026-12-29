@@ -6,15 +6,17 @@
   <label class="check"><input type="checkbox" name="hide_for_paid" value="1" {{ 'checked' if config.hide_for_paid }}> Esconder a quem tem plano pago</label>
   <button class="btn small">Guardar</button>
 </form>
-{% macro ad_form(a) %}
-<form method="post" action="{{ url_for('admin.ad_save') }}" class="panel">{{ token() }}
-  <h3>{{ a.title if a else 'Novo anúncio' }}</h3>
-  {% if a %}<input type="hidden" name="id" value="{{ a.id }}">
+{% macro ad_form(a, saved=True) %}
+<form method="post" action="{{ url_for('admin.ad_save') }}" enctype="multipart/form-data" class="panel">{{ token() }}
+  <h3>{{ a.title if a and saved else 'Novo anúncio' }}</h3>
+  {% if a and saved %}<input type="hidden" name="id" value="{{ a.id }}">
   <p class="session">{{ a.impressions }} vistas · {{ a.clicks }} cliques{% if a.impressions %} · {{ '%.1f' % (100 * a.clicks / a.impressions) }}%{% endif %}</p>{% endif %}
+  {% if a and not saved and a.id %}<input type="hidden" name="id" value="{{ a.id }}">{% endif %}
   <div class="fields">
     <label>Título <input name="title" value="{{ a.title if a }}" required></label>
     <label>Posição <select name="placement">{% for key, label in placements.items() %}<option value="{{ key }}" {{ 'selected' if a and a.placement == key }}>{{ label }}</option>{% endfor %}</select></label>
-    <label>Imagem (https ou /site-media/…) <input name="image_url" value="{{ a.image_url if a }}"></label>
+    <label>Carregar imagem (até 2 MB) <input type="file" name="image_file" accept="image/png,image/jpeg,image/gif,image/webp"></label>
+    <label>ou endereço da imagem (https) <input name="image_url" value="{{ a.image_url if a }}"></label>
     <label>Ligação (https) <input name="link_url" value="{{ a.link_url if a }}"></label>
     <label>De <input type="date" name="starts_on" value="{{ a.starts_on if a and a.starts_on }}"></label>
     <label>Até <input type="date" name="ends_on" value="{{ a.ends_on if a and a.ends_on }}"></label>
@@ -22,7 +24,7 @@
   <label class="check"><input type="checkbox" name="active" value="1" {{ 'checked' if not a or a.active }}> Ativo</label>
   <button class="btn small">Guardar</button>
 </form>
-{% if a %}<form method="post" action="{{ url_for('admin.ad_delete') }}" class="inline" data-confirm="Apagar este anúncio?">{{ token() }}<input type="hidden" name="id" value="{{ a.id }}"><button class="btn danger small">Apagar</button></form>{% endif %}
+{% if a and saved %}<form method="post" action="{{ url_for('admin.ad_delete') }}" class="inline" data-confirm="Apagar este anúncio?">{{ token() }}<input type="hidden" name="id" value="{{ a.id }}"><button class="btn danger small">Apagar</button></form>{% endif %}
 {% endmacro %}
-<div class="grid">{% for a in rows %}<div>{{ ad_form(a) }}</div>{% endfor %}<div>{{ ad_form(None) }}</div></div>
+<div class="grid">{% if draft %}<div>{{ ad_form(draft, False) }}</div>{% endif %}{% for a in rows %}<div>{{ ad_form(a) }}</div>{% endfor %}{% if not draft %}<div>{{ ad_form(None) }}</div>{% endif %}</div>
 {% endblock %}
