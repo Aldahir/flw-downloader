@@ -353,6 +353,30 @@ class Content(Base):
         self.assertIn('class="panel card-edit"', page)
         self.assertNotIn('class="panel card-edit"', self.client.get("/admin/ads").text)
 
+    def test_google_ads(self):
+        auth, _, _ = self.account()
+        self.assertEqual(self.client.get("/ads.txt").status_code, 404)
+        self.login()
+        self.post("/admin/ads/google", enabled="1", adsense_client="errado")
+        self.assertEqual(store.get(self.db, "google_ads")["adsense_client"], "")
+        unit = "ca-app-pub-3940256099942544/6300978111"
+        self.post("/admin/ads/google", enabled="1", adsense_client="ca-pub-1234567890123456",
+                  slot_top="1234567890", admob_banner=unit)
+        home = self.client.get("/").text
+        self.assertIn('data-google="1234567890"', home)
+        self.assertIn('data-accept="accept_ads"', home)
+        self.assertEqual(self.client.get("/ads.txt").text,
+                         "google.com, pub-1234567890123456, DIRECT, f08c47fec0942fa0\n")
+        self.assertEqual(self.client.get("/api/app/ads", headers=auth).json["google"], {"banner": unit})
+        self.post("/admin/ads/google", adsense_client="ca-pub-1234567890123456", admob_banner=unit)
+        self.assertNotIn("data-google=", self.client.get("/").text)
+        self.assertEqual(self.client.get("/api/app/ads", headers=auth).json["google"], {"banner": ""})
+
+    def test_ad_format(self):
+        self.login()
+        self.post("/admin/ads/save", title="Caixa", placement="app_all", format="medium", active="1")
+        self.assertIn('data-format="medium"', self.client.get("/").text)
+
     def test_site_visits_need_consent(self):
         total = lambda: int(self.db("SELECT COALESCE(SUM(total), 0) AS n FROM usage_events "
                                     "WHERE event = 'screen' AND platform = 'web'", (), "one")["n"])

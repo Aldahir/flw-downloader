@@ -32,11 +32,25 @@ PLACEMENTS = {
     "home_banner": "App: só no início", "downloads_banner": "App: só nos downloads", "progress_banner": "App: só no progresso",
     "web_header": "Site: topo", "web_sidebar": "Site: barra lateral", "web_footer": "Site: rodapé",
 }
+# Formatos habituais do Google Ads (largura, altura). Vazio = o da posição.
+FORMATS = {"billboard": (970, 250), "leaderboard": (728, 90), "mobile_large": (320, 100), "medium": (300, 250)}
+FORMAT_LABELS = {"": "Automático (conforme a posição)", "billboard": "Billboard 970×250",
+                 "leaderboard": "Leaderboard 728×90", "mobile_large": "Banner grande para telemóvel 320×100",
+                 "medium": "Retângulo médio 300×250"}
+PLACEMENT_FORMAT = {"web_sidebar": "medium", "web_footer": "leaderboard"}
+
+
+def google_ads(db_run):
+    """A configuração do Google, só com o que está ligado."""
+    config = store.get(db_run, "google_ads")
+    return config if config["enabled"] else {**config, "adsense_client": "", "admob_banner": ""}
+
+
 # Só se contam estes acontecimentos, com valores curtos; nada de texto livre nem endereços.
 EVENTS = {"screen", "theme", "locale", "audio_mode", "feature", "consent"}
 PLATFORMS = ("android", "ios", "web")
 # Os mesmos nomes da app, mais os que só o site tem.
-SITE_SCREENS = ("home", "downloads", "settings", "api", "ferramentas", "precos", "contacto")
+SITE_SCREENS = ("home", "downloads", "settings", "api", "ferramentas", "precos", "contacto", "app")
 COOKIE_DOMAINS = ("youtube.com", "google.com", "googlevideo.com")
 MAX_COOKIES_BYTES = 512 * 1024
 
@@ -94,11 +108,12 @@ def live_ads(db_run, prefix, count_view=True, every=False):
         return {}
     today = store.to_local(store.now()).date()
     found, items = {}, []
-    for ad in db_run("SELECT id, placement, title, image_url, link_url FROM ads WHERE active = 1 "
+    for ad in db_run("SELECT id, placement, title, image_url, link_url, format FROM ads WHERE active = 1 "
                      "AND (starts_on IS NULL OR starts_on <= %s) AND (ends_on IS NULL OR ends_on >= %s) "
                      "ORDER BY RAND()", (today, today), "all"):
         is_web = ad["placement"].startswith("web_")
         if is_web == (prefix == "web_"):
+            ad["box"] = ad["format"] or PLACEMENT_FORMAT.get(ad["placement"], "billboard")
             found.setdefault(ad["placement"], ad)
             items.append(ad)
     shown = items if every else list(found.values())
@@ -213,10 +228,11 @@ def register(app, require_jwt, db_run, password_matches, cookie_target):
         config = store.get(db_run, "ads")
         if config["hide_for_paid"] and billing.plan_of(db_run, g.current_user["id"]) != "free":
             return jsonify({"ads": {}, "items": []})
+        unit = google_ads(db_run)["admob_banner"]
         items = live_ads(db_run, "", every=True)
         # `ads` continua a servir a versão 1.1.0 da app, que só mostra um por posição.
         single = {a["placement"]: a for a in items}
-        return jsonify({"ads": single, "items": items})
+        return jsonify({"ads": single, "items": items, "google": {"banner": unit}})
 
     @app.route("/api/ads/<int:ad_id>/click", methods=["POST"])
     def api_ad_click(ad_id):
@@ -297,7 +313,7 @@ def register(app, require_jwt, db_run, password_matches, cookie_target):
         screen = (request.get_json(silent=True) or {}).get("screen")
         if screen not in SITE_SCREENS:
             return jsonify({"error": "Ecrã inválido."}), 400
-        if request.cookies.get("flw_consent") == "accept":
+        if request.cookies.get("flw_consent") in ("accept", "accept_ads"):
             count(db_run, "screen", screen, "web")
         return jsonify({"message": "ok"})
 

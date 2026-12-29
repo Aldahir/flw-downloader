@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{{ 'Versão ' ~ single if single else 'A app e as versões' }} — {{ site.brand }}</title>
+  {% set meta_title = ('Novidades da versão ' ~ single if single else 'A app FLW Downloader e as suas versões') %}{% set meta_desc = 'O que há de novo na app Android do FLW Downloader e onde a descarregar.' %}{% set meta_path = request.path %}
+  {% include "_meta.html" %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/docs.css') }}">
   {% for href in styles %}<link rel="stylesheet" href="{{ href }}">{% endfor %}
 </head>

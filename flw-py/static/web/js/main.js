@@ -18,10 +18,24 @@ const PAGES = {
   ferramentas: () => import('./pages/tools.js').then((m) => m.ToolsPage),
   precos: () => import('./pages/pricing.js').then((m) => m.PricingPage),
   contacto: () => import('./pages/contact.js').then((m) => m.ContactPage),
+  app: () => import('./pages/app.js').then((m) => m.AppPage),
 };
-const TITLES = { home: 'Transferir', historico: 'Histórico', api: 'API', conta: 'O meu perfil', ferramentas: 'Ferramentas', precos: 'Preços', contacto: 'Contacto' };
+const TITLES = { home: 'Transferir', historico: 'Histórico', api: 'API', conta: 'O meu perfil', ferramentas: 'Ferramentas', precos: 'Preços', contacto: 'Contacto', app: 'App para Android' };
+// Descrição de cada página, para quem indexa ou guarda a ligação.
+const DESCRIPTIONS = {
+  home: 'Descarrega vídeos e áudio de várias plataformas, converte para MP3 e cria códigos QR.',
+  historico: 'O histórico dos teus downloads no FLW Downloader.',
+  api: 'A API do FLW Downloader: a mesma que a app usa.',
+  conta: 'A tua conta, subscrição e segurança no FLW Downloader.',
+  ferramentas: 'Leitor de vídeo, conversão para MP3, códigos QR e leitor de QR.',
+  precos: 'Planos e preços do FLW Downloader, em Kwanzas.',
+  contacto: 'Fala connosco: dúvidas, reclamações, devoluções e denúncias.',
+  app: 'Descarrega a app Android do FLW Downloader.',
+};
 // Páginas que mudam com a sessão: redesenham-se quando se entra ou sai.
 const PER_USER = ['historico', 'conta', 'precos', 'ferramentas'];
+// /app é o endereço de partilha da página de download.
+if (location.pathname === '/app' && !location.hash) history.replaceState(null, '', '/#/app');
 let offs = [];
 const ctx = { route: parse(), on: (topic, fn) => offs.push(on(topic, fn)), cleanup: (fn) => offs.push(fn) };
 
@@ -38,6 +52,7 @@ async function render() {
   ctx.route = parse(); const my = ++renderId;
   const brand = store.site.brand || 'FLW Downloader';
   document.title = ctx.route.page === 'home' ? store.site.title || brand : `${TITLES[ctx.route.page]} · ${brand}`;
+  document.querySelector('meta[name="description"]')?.setAttribute('content', DESCRIPTIONS[ctx.route.page]);
   const slow = setTimeout(() => { if (my === renderId) main.replaceChildren(h('div', { class: 'wrap', style: 'padding:40px 0' }, Skeleton({ lines: 3, box: true }))); }, 120);
   try {
     const Page = await PAGES[ctx.route.page]();
@@ -67,6 +82,18 @@ function track() {
   }
   api('/api/app/events', { body: { events } }).catch(() => {});
 }
+// AdSense: só com o aviso de cookies aceite, e não a quem tem plano pago (se assim estiver definido).
+let googleLoaded = false;
+function google(config, hideForPaid) {
+  if (!config || googleLoaded || !/flw_consent=accept_ads(;|$)/.test(document.cookie) || (hideForPaid && isPro())) return;
+  googleLoaded = true;
+  document.head.append(h('script', { async: true, crossorigin: 'anonymous', src: `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${config.client}` }));
+  for (const box of document.querySelectorAll('[data-google]')) {
+    box.hidden = false;
+    box.append(h('ins', { class: 'adsbygoogle', style: 'display:block', 'data-ad-client': config.client, 'data-ad-slot': box.dataset.google, 'data-ad-format': 'horizontal', 'data-full-width-responsive': 'true' }));
+    (window.adsbygoogle ||= []).push({});
+  }
+}
 // Anúncios por baixo do cabeçalho no início e no histórico, a rodar.
 function carousel(hideForPaid) {
   const box = document.getElementById('carousel');
@@ -91,6 +118,8 @@ function carousel(hideForPaid) {
   document.getElementById('app').append(AppHeader(ctx));
   const ads = carousel(boot.hideAdsForPaid);
   on('route', ads); on('limits', ads);
+  const adsense = () => google(boot.google, boot.hideAdsForPaid);
+  addEventListener('flw:consent', adsense); adsense();
   document.getElementById('app-main').append(main);
   last = ctx.route.page; await render(); emit('user');
   let who = store.user?.id;

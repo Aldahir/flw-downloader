@@ -31,6 +31,7 @@
       <div class="fields">
         <label>Título <input name="title" value="{{ a.title if a }}" required></label>
         <label>Posição <select name="placement">{% for key, label in placements.items() %}<option value="{{ key }}" {{ 'selected' if a and a.placement == key }}>{{ label }}</option>{% endfor %}</select></label>
+        <label>Formato <select name="format">{% for key, label in formats.items() %}<option value="{{ key }}" {{ 'selected' if a and a.format == key }}>{{ label }}</option>{% endfor %}</select></label>
         <label>Carregar imagem (até 2 MB) <input type="file" name="image_file" accept="image/png,image/jpeg,image/gif,image/webp"></label>
         <label>ou endereço da imagem (https) <input name="image_url" value="{{ (a.image_url or '') if a }}"></label>
         <label>Ligação (https) <input name="link_url" value="{{ (a.link_url or '') if a }}"></label>
@@ -44,4 +45,18 @@
   </div>
   {% endif %}
 </div>
+<details class="panel google" {{ 'open' if google.enabled }}>
+  <summary><strong>Google Ads</strong> <span class="badge {{ 'success' if google.enabled else 'warning' }}">{{ 'Ligado' if google.enabled else 'Desligado' }}</span></summary>
+  <p class="session">No site usa o AdSense; na app usa o AdMob. Copia os identificadores das tuas contas Google. Vazio não mostra nada.</p>
+  <form method="post" action="{{ url_for('admin.ad_google') }}">{{ token() }}
+    <div class="fields">
+      <label>AdSense: editor <input name="adsense_client" value="{{ google.adsense_client }}" placeholder="ca-pub-0000000000000000"></label>
+      <label>AdSense: bloco do topo <input name="slot_top" value="{{ google.slot_top }}" inputmode="numeric"></label>
+      <label>AdSense: bloco do rodapé <input name="slot_footer" value="{{ google.slot_footer }}" inputmode="numeric"></label>
+      <label>AdMob: bloco de banner da app <input name="admob_banner" value="{{ google.admob_banner }}" placeholder="ca-app-pub-0000000000000000/0000000000"></label>
+    </div>
+    <label class="check"><input type="checkbox" name="enabled" value="1" {{ 'checked' if google.enabled }}> Ligar o Google Ads</label>
+    <button class="btn small">Guardar</button>
+  </form>
+</details>
 {% endblock %}

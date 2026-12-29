@@ -852,20 +852,72 @@ def _site_data():
                 "sidebar_links": [], "footer_links": [], "ads": {}}
 
 
+# Endereço público usado nas ligações de partilha (os dois domínios apontam para aqui).
+app.jinja_env.globals["site_url"] = (os.getenv("SITE_URL") or "https://twoceansmining.ao").rstrip("/")
+SHARE_DIR = Path(__file__).parent / "static" / "web" / "assets" / "share"
+
+
+@app.route("/favicon.ico")
+@app.route("/apple-touch-icon.png")
+def site_icon():
+    return send_file(SHARE_DIR / request.path.lstrip("/"), max_age=86400)
+
+
+@app.route("/site.webmanifest")
+def web_manifest():
+    icons = [{"src": f"/static/web/assets/share/icone-{size}.png", "sizes": f"{size}x{size}", "type": "image/png",
+              "purpose": "any maskable"} for size in (192, 512)]
+    response = jsonify({"name": "FLW Downloader", "short_name": "FLW", "lang": "pt", "start_url": "/",
+                        "display": "standalone", "background_color": "#eef0f5", "theme_color": "#2a2e37",
+                        "description": "Baixa vídeos e áudio, converte para MP3 e cria códigos QR.", "icons": icons})
+    response.mimetype = "application/manifest+json"
+    return response
+
+
+@app.route("/ads.txt")
+def ads_txt():
+    """O AdSense exige este ficheiro na raiz do site."""
+    client = appapi.google_ads(_db_run)["adsense_client"]
+    if not client:
+        return "", 404
+    return f"google.com, {client.removeprefix('ca-')}, DIRECT, f08c47fec0942fa0\n", 200, {"Content-Type": "text/plain"}
+
+
+@app.route("/robots.txt")
+def robots():
+    lines = ["User-agent: *", "Disallow: /admin/", "Disallow: /api/",
+             f"Sitemap: {app.jinja_env.globals['site_url']}/sitemap.xml"]
+    return "\n".join(lines) + "\n", 200, {"Content-Type": "text/plain; charset=utf-8"}
+
+
+@app.route("/sitemap.xml")
+def sitemap():
+    base = app.jinja_env.globals["site_url"]
+    urls = "".join(f"<url><loc>{base}{path}</loc></url>"
+                   for path in ("/", "/app", "/versoes", "/docs", "/p/termos", "/p/privacidade"))
+    xml = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>'
+    return xml, 200, {"Content-Type": "application/xml; charset=utf-8"}
+
+
 @app.route("/")
+@app.route("/app", endpoint="app_download")
 def index():
-    """A aplicação web: usa as mesmas rotas /api da app do telemóvel."""
+    """A aplicação web: usa as mesmas rotas /api da app do telemóvel. `/app` abre a página de download."""
     data = _site_data()  # também atualiza os planos com o que a administração editou
-    carousel, hide_for_paid = [], False
+    carousel, hide_for_paid, google = [], False, None
     try:
         billing.load(_db_run)
         # No site aparecem os anúncios do topo e todos os da app; barra lateral e rodapé têm lugar próprio.
         header = data["ads"].get("web_header")
         carousel = ([header] if header else []) + list(appapi.live_ads(_db_run, "", every=True) or [])
         hide_for_paid = store.get(_db_run, "ads")["hide_for_paid"]
+        config = appapi.google_ads(_db_run)
+        if config["adsense_client"]:
+            google = {"client": config["adsense_client"], "top": config["slot_top"], "footer": config["slot_footer"]}
     except pymysql.err.MySQLError:
         pass
-    return render_template("web.html", plans=billing.PLANS, carousel=carousel, hide_for_paid=hide_for_paid, **data)
+    return render_template("web.html", plans=billing.PLANS, carousel=carousel, hide_for_paid=hide_for_paid,
+                           page="app" if request.path == "/app" else "", google=google, **data)
 
 
 @app.route("/docs")

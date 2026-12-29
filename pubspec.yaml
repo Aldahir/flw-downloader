@@ -41,6 +41,7 @@ dependencies:
 
   # Verificação do instalador das atualizações
   crypto: ^3.0.6
+  google_mobile_ads: ^9.3.0
 
 dev_dependencies:
   integration_test:

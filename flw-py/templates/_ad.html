@@ -1,4 +1,4 @@
-<aside class="ad" aria-label="Publicidade">
+<aside class="ad" data-format="{{ ad.box }}" aria-label="Publicidade">
   <small>Publicidade</small>
   <a href="{{ ad.link_url or '#' }}" rel="noopener sponsored" data-ad="{{ ad.id }}">
     {% if ad.image_url %}<img src="{{ ad.image_url }}" alt="{{ ad.title }}">{% else %}{{ ad.title }}{% endif %}

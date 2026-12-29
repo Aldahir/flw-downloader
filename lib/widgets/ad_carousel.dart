@@ -7,6 +7,7 @@ import '../controllers/app_settings_controller.dart';
 import '../services/api_service.dart';
 import '../services/app_content.dart';
 import '../theme/app_tokens.dart';
+import 'google_banner.dart';
 
 /// Carrossel de publicidade por baixo do cabeçalho. Mostra os anúncios da posição
 /// indicada e os do carrossel geral; vazio se não houver nenhum.
@@ -17,7 +18,16 @@ class AdCarousel extends StatefulWidget {
 
   static const general = 'app_all';
 
-  static List<Map> adsFor(List<Map<String, dynamic>> items, String placement) => [
+  /// Proporção de cada formato do Google Ads (os mesmos nomes da administração).
+  static const formats = <String, double>{
+    'billboard': 970 / 250,
+    'leaderboard': 728 / 90,
+    'mobile_large': 320 / 100,
+    'medium': 300 / 250,
+  };
+
+  static List<Map> adsFor(List<Map<String, dynamic>> items, String placement) =>
+      [
         for (final ad in items)
           if (ad['placement'] == general || ad['placement'] == placement) ad,
       ];
@@ -65,6 +75,8 @@ class _AdCarouselState extends State<AdCarousel> {
     await launchUrl(link, mode: LaunchMode.externalApplication);
   }
 
+  static const formats = AdCarousel.formats;
+
   Widget _slide(Map ad) {
     var image = '${ad['image_url'] ?? ''}';
     if (image.startsWith('/')) {
@@ -92,7 +104,10 @@ class _AdCarouselState extends State<AdCarousel> {
           child: image.startsWith('http')
               ? Ink.image(
                   image: NetworkImage(image),
-                  fit: BoxFit.cover,
+                  // Com formato escolhido, a imagem aparece inteira.
+                  fit: formats.containsKey(ad['format'])
+                      ? BoxFit.contain
+                      : BoxFit.cover,
                   onImageError: (_, _) {},
                 )
               : title,
@@ -111,9 +126,13 @@ class _AdCarouselState extends State<AdCarousel> {
           widget.placement,
         );
         _schedule(ads.length);
-        if (ads.isEmpty) return const SizedBox.shrink();
+        if (ads.isEmpty) return const GoogleBanner();
         final current = _page < ads.length ? _page : 0;
-        return Padding(
+        // A caixa segue o formato do primeiro anúncio que o tenha.
+        final ratio = ads
+            .map((ad) => formats[ad['format']])
+            .firstWhere((r) => r != null, orElse: () => 2)!;
+        final own = Padding(
           padding: const EdgeInsets.only(bottom: AppSpacing.lg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -129,7 +148,7 @@ class _AdCarouselState extends State<AdCarousel> {
                 ),
               ),
               AspectRatio(
-                aspectRatio: 2,
+                aspectRatio: ratio,
                 child: PageView.builder(
                   controller: _controller,
                   itemCount: ads.length,
@@ -161,6 +180,7 @@ class _AdCarouselState extends State<AdCarousel> {
             ],
           ),
         );
+        return Column(children: [own, const GoogleBanner()]);
       },
     );
   }

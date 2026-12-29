@@ -36,7 +36,7 @@ export function AppHeader(ctx) {
     const tools = h('div', { class: 'menu' },
       h('button', { class: 'nav-btn', 'aria-expanded': String(open === 'tools'), 'aria-haspopup': 'true', 'aria-current': route === 'ferramentas' ? 'page' : null, onclick: toggle('tools') }, icon('wrench'), 'Ferramentas', icon('chevron-down')),
       open === 'tools' ? h('div', { class: 'menu-pop' }, TOOL_LINKS.map(([id, ic, t, d]) => h('a', { href: `#/ferramentas/${id}`, onclick: close }, icon(ic), h('span', {}, t, h('small', {}, d))))) : null);
-    fill(nav, link('home', '#/', 'download', 'Transferir'), link('historico', '#/historico', 'history', 'Histórico'), link('api', '#/api', 'code', 'API'), tools, link('precos', '#/precos', 'zap', 'Preços'));
+    fill(nav, link('home', '#/', 'download', 'Transferir'), link('historico', '#/historico', 'history', 'Histórico'), link('api', '#/api', 'code', 'API'), tools, link('precos', '#/precos', 'zap', 'Preços'), link('app', '#/app', 'phone', 'App'));
   }
 
   async function loadNotices() {

@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{{ site.title }}</title>
+  {% set meta_title = site.title %}{% set meta_desc = 'Documentação da API do FLW Downloader: transferir vídeos e áudio, converter para MP3 e gerar códigos QR.' %}{% set meta_path = '/docs' %}
+  {% include "_meta.html" %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/docs.css') }}">
   {% for href in styles %}<link rel="stylesheet" href="{{ href }}">{% endfor %}
 </head>

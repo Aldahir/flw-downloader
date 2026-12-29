@@ -1,5 +1,5 @@
-<div id="consent" class="consent" hidden role="dialog" aria-label="Cookies">
-  <p>Usamos um cookie para lembrar a tua escolha e contamos visitas de forma anónima. <a href="/p/privacidade">Saber mais</a></p>
+<div id="consent" class="consent" hidden role="dialog" aria-label="Cookies" data-accept="{{ 'accept_ads' if google else 'accept' }}">
+  <p>Usamos um cookie para lembrar a tua escolha e contamos visitas de forma anónima.{% if google %} Se aceitares, o Google usa cookies para mostrar anúncios.{% endif %} <a href="/p/privacidade">Saber mais</a></p>
   <button type="button" class="btn" data-consent="accept">Aceitar</button>
   <button type="button" class="btn secondary" data-consent="refuse">Recusar</button>
 </div>

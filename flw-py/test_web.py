@@ -25,6 +25,20 @@ class Web(unittest.TestCase):
         self.assertEqual(home.status_code, 200)
         self.assertIn('id="boot"', home.text)
         self.assertEqual(self.client.get("/docs").status_code, 200)
+        shared = self.client.get("/app").text
+        self.assertIn('property="og:url" content="https://twoceansmining.ao/app"', shared)
+        self.assertIn("Descarrega a app", shared)
+        for page in ("/", "/app", "/docs", "/versoes", "/p/termos"):
+            with self.subTest(page=page):
+                text = self.client.get(page).text
+                for tag in ('name="description"', 'property="og:title"', 'property="og:image"', 'rel="apple-touch-icon"'):
+                    self.assertEqual(text.count(tag), 1, tag)
+        for path in ("/favicon.ico", "/apple-touch-icon.png", "/site.webmanifest", "/robots.txt", "/sitemap.xml",
+                     "/static/web/assets/share/partilha.jpg", "/static/web/assets/share/icone-512.png"):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 200)
+                response.close()
         for url in re.findall(r'(?:src|href)="(/static/[^"]+)"', home.text):
             with self.subTest(url=url):
                 response = self.client.get(url)

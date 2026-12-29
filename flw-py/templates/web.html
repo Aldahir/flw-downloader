@@ -6,10 +6,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{ title }}</title>
-<meta name="description" content="Descarrega vídeos e áudio de várias plataformas, converte para MP3 e cria códigos QR.">
+{% set for_app = page == 'app' %}
+{% set meta_title = 'Descarrega a app FLW Downloader para Android' if for_app else (title if title != 'FLW Downloader' else 'FLW Downloader: baixa vídeos em poucos toques') %}
+{% set meta_desc = 'Descarrega a app Android do FLW Downloader: baixa músicas e vídeos, cria playlists e gera códigos QR de Wi-Fi ou cartões de visita.' if for_app else 'Descarrega vídeos e áudio do YouTube, TikTok, Instagram, Facebook, X e muitos outros, converte para MP3 e cria códigos QR.' %}
+{% set meta_path = '/app' if for_app else '/' %}
+{% set share_image = site_url ~ url_for('static', filename='web/assets/share/partilha.jpg') %}
+<title>{{ meta_title }}</title>
+{% include "_meta.html" %}
+{% if for_app %}<script type="application/ld+json">{{ {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "FLW Downloader", "operatingSystem": "Android", "applicationCategory": "MultimediaApplication", "description": meta_desc, "url": site_url ~ "/app", "image": share_image, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "AOA"}} | tojson }}</script>
+{% endif %}
 <meta name="referrer" content="same-origin">
-<link rel="icon" href="{{ site.logo or url_for('static', filename='web/assets/icons/ui-download.svg') }}">
 <script src="{{ url_for('static', filename='web/js/theme-boot.js') }}"></script>
 {% for name in ('tokens', 'base', 'components', 'web') %}<link rel="stylesheet" href="{{ url_for('static', filename='web/css/' ~ name ~ '.css') }}">
 {% endfor %}{% for href in styles %}<link rel="stylesheet" href="{{ href }}">
@@ -26,9 +32,11 @@
   <div class="carousel-track">{% for ad in carousel %}{% include "_ad.html" %}{% endfor %}</div>
   <div class="carousel-dots"></div>
 </div>{% endif %}
+{% if google and google.top %}<div class="google-ad wrap" data-google="{{ google.top }}" hidden></div>{% endif %}
 <div id="app-main"></div>
 {% if ads.web_sidebar %}{% with ad = ads.web_sidebar %}{% include "_ad.html" %}{% endwith %}{% endif %}
 {% if ads.web_footer %}{% with ad = ads.web_footer %}{% include "_ad.html" %}{% endwith %}{% endif %}
+{% if google and google.footer %}<div class="google-ad wrap" data-google="{{ google.footer }}" hidden></div>{% endif %}
 <footer class="foot">
   <div class="wrap">
     <div class="foot-grid">
@@ -36,7 +44,7 @@
         <a class="logo" href="#/" aria-label="{{ brand }}, início"><span class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="hl">{{ brand }}</span></a>
         <p class="mut" style="margin-top:14px;max-width:34ch">{{ footer }}</p>
       </div>
-      <div><h3>Transferir</h3><ul><li><a href="#/">Colar um link</a></li><li><a href="#/historico">Histórico</a></li><li><a href="#/api">API para programadores</a></li><li><a href="/versoes">A app para Android</a></li></ul></div>
+      <div><h3>Transferir</h3><ul><li><a href="#/">Colar um link</a></li><li><a href="#/historico">Histórico</a></li><li><a href="#/api">API para programadores</a></li><li><a href="#/app">A app para Android</a></li></ul></div>
       <div><h3>Ferramentas</h3><ul><li><a href="#/ferramentas/leitor">Leitor de vídeo</a></li><li><a href="#/ferramentas/mp3">Converter para MP3</a></li><li><a href="#/ferramentas/qr">Códigos QR</a></li><li><a href="#/ferramentas/leitor-qr">Leitor de QR</a></li></ul></div>
       <div><h3>Conta e legal</h3><ul><li><a href="#/precos">Preços e planos</a></li><li><a href="#/conta/subscricao">A minha subscrição</a></li><li><a href="#/contacto">Contacto e reclamações</a></li><li><a href="/p/termos">Termos de Utilização</a></li><li><a href="/p/privacidade">Política de Privacidade</a></li>
         {% for p in pages if p.slug not in ('termos', 'privacidade') %}<li><a href="/p/{{ p.slug }}">{{ p.title }}</a></li>{% endfor %}
@@ -46,7 +54,7 @@
   </div>
 </footer>
 {% include "_consent.html" %}
-<script type="application/json" id="boot">{{ {"site": {"brand": brand, "title": title}, "plans": plans, "hideAdsForPaid": hide_for_paid} | tojson }}</script>
+<script type="application/json" id="boot">{{ {"site": {"brand": brand, "title": title}, "plans": plans, "hideAdsForPaid": hide_for_paid, "google": google} | tojson }}</script>
 <script type="module" src="{{ url_for('static', filename='web/js/main.js') }}"></script>
 <script src="{{ url_for('static', filename='js/site.js') }}"></script>
 {% for src in scripts %}<script src="{{ src }}" defer></script>{% endfor %}

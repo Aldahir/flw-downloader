@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{{ page.title }} — {{ site.brand }}</title>
+  {% set meta_title = page.title ~ ' — FLW Downloader' %}{% set meta_desc = page.body.replace('#', '').replace('*', '').split()|join(' ')|truncate(155) %}{% set meta_path = '/p/' ~ request.view_args.slug %}
+  {% include "_meta.html" %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/docs.css') }}">
   {% for href in styles %}<link rel="stylesheet" href="{{ href }}">{% endfor %}
 </head>

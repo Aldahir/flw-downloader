@@ -32,6 +32,6 @@ export function Hero() {
       h('p', { class: 'lead' }, 'Cola o link de um vídeo ou playlist do YouTube, Instagram, TikTok, Facebook, X, Vimeo e muitos outros sites. Escolhes a qualidade e ele trata do resto.'),
       h('form', { class: 'paste', onsubmit: (e) => { e.preventDefault(); analyse(); } }, icon('link'), input, btn),
       err,
-      h('p', { class: 'alt mut' }, 'Já tens o ficheiro? ', h('a', { href: '#/ferramentas/mp3' }, 'Converte-o em MP3'), ' ou ', h('a', { href: '#/ferramentas/qr' }, 'cria um código QR'), '.')),
+      h('p', { class: 'alt mut' }, 'Já tens o ficheiro? ', h('a', { href: '#/ferramentas/mp3' }, 'Converte-o em MP3'), ' ou ', h('a', { href: '#/ferramentas/qr' }, 'cria um código QR'), '. Tens Android? ', h('a', { href: '#/app' }, 'Descarrega a app'), '.')),
     art));
 }

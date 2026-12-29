@@ -13,6 +13,9 @@ class AppContent extends ChangeNotifier {
   static final AppContent instance = AppContent._();
 
   List<Map<String, dynamic>> adItems = const [];
+
+  /// Bloco de banner do AdMob definido na administração; vazio = sem Google.
+  String googleBanner = '';
   List<Map<String, dynamic>> notifications = const [];
   List<Map<String, dynamic>> questions = const [];
   bool askSecurityQuestions = false;
@@ -49,6 +52,7 @@ class AppContent extends ChangeNotifier {
           if (q is Map) Map<String, dynamic>.from(q),
       ];
     }
+    if (adData != null) googleBanner = '${adData['google']?['banner'] ?? ''}';
     if (adData?['items'] is List) {
       adItems = [
         for (final a in adData!['items'] as List)
@@ -106,6 +110,7 @@ class AppContent extends ChangeNotifier {
     _events.clear();
     _reportedPreferences = false;
     adItems = const [];
+    googleBanner = '';
     notifications = const [];
     unread = 0;
     notifyListeners();

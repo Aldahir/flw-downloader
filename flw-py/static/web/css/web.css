@@ -13,8 +13,31 @@
 .carousel { margin-top: 12px; }
 .carousel[hidden], .carousel .ad[hidden] { display: none; }
 .carousel .ad { margin: 0 auto; }
-.carousel .ad img { width: 100%; max-height: 220px; object-fit: contain; }
-.carousel .ad a { display: block; width: 100%; max-width: 728px; }
+/* Caixas nos formatos do Google Ads: a imagem cabe inteira e a página não salta. */
+.ad[data-format] { grid-template-columns: minmax(0, 1fr); }
+.ad[data-format] a { display: grid; place-items: center; width: 100%; max-width: var(--w, 970px); aspect-ratio: var(--ratio, 970 / 250); overflow: hidden; border-radius: 12px; }
+.ad[data-format] a img { width: 100%; height: 100%; max-height: none; object-fit: contain; }
+.ad[data-format="leaderboard"] { --w: 728px; --ratio: 728 / 90; }
+.ad[data-format="mobile_large"] { --w: 320px; --ratio: 320 / 100; }
+.ad[data-format="medium"] { --w: 300px; --ratio: 300 / 250; }
+.google-ad { margin-top: 16px; margin-bottom: 16px; min-height: 100px; }
+.google-ad[hidden] { display: none; }
 .carousel-dots { display: flex; justify-content: center; gap: 8px; margin-top: 8px; }
 .carousel-dots button { width: 10px; height: 10px; padding: 0; border: 0; border-radius: 99px; background: var(--line); cursor: pointer; }
 .carousel-dots button[aria-current="true"] { width: 22px; background: var(--primary); }
+/* Página de download da app: blocos bem separados. */
+.app-page .page-head p { line-height: 1.6; }
+.app-page .page-head .eyebrow { margin-bottom: 12px; }
+.app-page .page-head h1 { margin-bottom: 18px; }
+.app-release { margin-top: 20px; }
+.app-version { margin: 0 0 24px; line-height: 1.8; }
+.app-release .plan-cards { gap: 24px; margin: 0; }
+.app-release .card { display: grid; align-content: start; gap: 18px; padding: 28px; }
+.app-release .card h3, .app-release .card p { margin: 0; }
+.app-qr { display: grid; justify-items: center; text-align: center; gap: 14px; margin: 56px 0 0; }
+.app-qr:empty { display: none; }
+.app-qr img { border-radius: 12px; }
+.app-page .section { margin-top: 40px; }
+.app-page .sec-head { margin-bottom: 28px; }
+.app-page .steps { gap: 24px; }
+.app-all { margin: 32px 0 0; padding-bottom: 48px; }

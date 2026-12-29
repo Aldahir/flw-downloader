@@ -20,6 +20,8 @@ DEFAULTS = {
     },
     "reward": {"enabled": True, "amount_kz": 2000, "goal": 10},
     "ads": {"enabled": True, "hide_for_paid": True},
+    # Identificadores públicos do Google (AdSense no site, AdMob na app); vazios = desligado.
+    "google_ads": {"enabled": False, "adsense_client": "", "slot_top": "", "slot_footer": "", "admob_banner": ""},
     "automations": {
         "welcome": {"on": True, "title": "Bem-vindo ao FLW Downloader",
                     "body": "Cola um link no início para fazeres o teu primeiro download."},
@@ -128,6 +130,7 @@ COLUMNS = [
     ("contact_messages", "reply", "TEXT NULL"),
     ("contact_messages", "replied_at", "DATETIME NULL"),
     ("users", "blocked_reason", "VARCHAR(200) NOT NULL DEFAULT ''"),
+    ("ads", "format", "VARCHAR(20) NOT NULL DEFAULT ''"),
 ]
 
 

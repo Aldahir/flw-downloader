@@ -3,6 +3,8 @@ from urllib.parse import urlparse
 
 from flask import abort, request
 
+import re
+
 import appapi
 import store
 
@@ -34,7 +36,8 @@ def routes(panel):
         saved = next((ad for ad in rows if str(ad["id"]) == chosen), None)
         return panel.page("ads", "ads", rows=rows, current=current, saved=saved,
                           editing=bool(current) or chosen == "new",
-                          placements=appapi.PLACEMENTS, config=store.get(db, "ads"), **extra)
+                          placements=appapi.PLACEMENTS, formats=appapi.FORMAT_LABELS, config=store.get(db, "ads"),
+                          google=store.get(db, "google_ads"), **extra)
 
     @panel.route("/ads", "ads")
     def ads():
@@ -62,19 +65,20 @@ def routes(panel):
                        "«Carregar imagem» ou cola um endereço que comece por https://.")
         if problem:
             # Devolve o que foi escrito, para não ser preciso repetir tudo.
-            fields = ("id", "title", "placement", "image_url", "link_url", "starts_on", "ends_on")
+            fields = ("id", "title", "placement", "image_url", "link_url", "starts_on", "ends_on", "format")
             draft = {k: form.get(k, "") for k in fields}
             draft["active"] = form.get("active") == "1"
             return show(notice=("error", problem), draft=draft, code=400)
         dates = [form.get(k) or None for k in ("starts_on", "ends_on")]
-        values = [title[:120], placement, image, link, int(form.get("active") == "1"), *dates]
+        shape = form.get("format", "") if form.get("format", "") in appapi.FORMATS else ""
+        values = [title[:120], placement, image, link, int(form.get("active") == "1"), *dates, shape]
         ad_id = form.get("id", type=int)
         if ad_id:
             db("UPDATE ads SET title=%s, placement=%s, image_url=%s, link_url=%s, active=%s, starts_on=%s, "
-               "ends_on=%s WHERE id=%s", [*values, ad_id])
+               "ends_on=%s, format=%s WHERE id=%s", [*values, ad_id])
         else:
-            db("INSERT INTO ads (title, placement, image_url, link_url, active, starts_on, ends_on, created_at) "
-               "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)", [*values, store.now()])
+            db("INSERT INTO ads (title, placement, image_url, link_url, active, starts_on, ends_on, format, created_at) "
+               "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)", [*values, store.now()])
         panel.audit("anúncio guardado", title)
         return panel.done("ads", "Anúncio guardado.")
 
@@ -89,6 +93,18 @@ def routes(panel):
         store.put(db, "ads", {k: request.form.get(k) == "1" for k in ("enabled", "hide_for_paid")})
         panel.audit("publicidade configurada")
         return panel.done("ads", "Definições de publicidade guardadas.")
+
+    @panel.route("/ads/google", "ads", methods=("POST",))
+    def ad_google():
+        rules = {"adsense_client": r"ca-pub-\d{16}", "slot_top": r"\d{6,20}", "slot_footer": r"\d{6,20}",
+                 "admob_banner": r"ca-app-pub-\d{16}/\d{6,20}"}
+        config = {key: request.form.get(key, "").strip() for key in rules}
+        wrong = [key for key, rule in rules.items() if config[key] and not re.fullmatch(rule, config[key])]
+        if wrong:
+            return panel.done("ads", "Identificador do Google mal escrito: " + ", ".join(wrong) + ".", "error")
+        store.put(db, "google_ads", {**config, "enabled": request.form.get("enabled") == "1"})
+        panel.audit("Google Ads configurado")
+        return panel.done("ads", "Definições do Google Ads guardadas.")
 
     @panel.route("/blocking", "blocking")
     def blocking():
