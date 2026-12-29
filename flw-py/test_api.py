@@ -10,7 +10,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 import unittest
+from unittest import mock
 import uuid
 
 TEST_DB = "flw_api_test"
@@ -224,6 +226,51 @@ class Api(unittest.TestCase):
                                  env={**os.environ, "JWT_SECRET_KEY": secret})
             self.assertNotEqual(run.returncode, 0, repr(secret))
             self.assertIn("JWT_SECRET_KEY", run.stderr)
+
+
+class AudioWithoutFfprobe(unittest.TestCase):
+    """O áudio descarregado vira MP3 só com o FFmpeg; se não der, segue o original."""
+
+    def run_audio(self, convert):
+        job = uuid.uuid4().hex
+        api.save_job(job, initial={"id": job, "user_id": None, "url": "x", "format_id": None, "status": "queued",
+                                   "percent": 0, "speed": "", "eta": "", "files": [], "error": None,
+                                   "created_at": "2026-12-29T10:00:00+00:00"})
+
+        class Fake:
+            def __init__(fake, opts):
+                self.opts = opts
+
+            def __enter__(fake):
+                return fake
+
+            def __exit__(fake, *args):
+                return False
+
+            def extract_info(fake, url, download):
+                return {"title": "som"}
+
+            def process_ie_result(fake, info, download):
+                (api.DOWNLOAD_DIR / job / "som.m4a").write_bytes(b"audio")
+
+        with mock.patch.object(api.yt_dlp, "YoutubeDL", Fake), mock.patch.object(api, "FFMPEG_LOCATION", "/x/ffmpeg"), \
+                mock.patch.object(api, "to_mp3", convert):
+            api.run_download(job, "https://exemplo.test/v", "audio")
+        result = api.load_job(job)
+        api.delete_job(job)
+        return result
+
+    def test_mp3_without_the_ytdlp_step(self):
+        result = self.run_audio(lambda job, source, target: target.write_bytes(b"mp3"))
+        self.assertEqual((result["status"], result["files"]), ("done", ["som.mp3"]))
+        self.assertNotIn("postprocessors", self.opts)
+
+    def test_keeps_the_original_when_conversion_fails(self):
+        def broken(job, source, target):
+            raise RuntimeError("sem codificador")
+
+        result = self.run_audio(broken)
+        self.assertEqual((result["status"], result["files"]), ("done", ["som.m4a"]))
 
 
 if __name__ == "__main__":

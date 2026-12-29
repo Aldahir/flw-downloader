@@ -1763,9 +1763,8 @@ def _run_download(job_id, url, mode="video", height=None, format_id=None, is_pla
         "noplaylist": not is_playlist,
         "outtmpl": str(job_folder / "%(title).80s.%(ext)s"),
     })
-    if has_ffmpeg and mode == "audio":
-        opts["postprocessors"] = [{"key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "192"}]
-    elif has_ffmpeg:
+    # O MP3 é feito depois, por to_mp3: o passo do yt-dlp falha em servidores sem ffprobe.
+    if has_ffmpeg and mode != "audio":
         opts["merge_output_format"] = "mp4"
 
     try:
@@ -1796,6 +1795,21 @@ def _run_download(job_id, url, mode="video", height=None, format_id=None, is_pla
                 clean = f.with_name(f"{safe_stem(f.stem)} ({i + 1}){f.suffix}")
             if clean != f:
                 files[i] = f.rename(clean)
+
+        if has_ffmpeg and mode == "audio":
+            save_job(job_id, {"status": "processing", "speed": "", "eta": ""})
+            for i, source in enumerate(files):
+                if source.suffix.lower() == ".mp3":
+                    continue
+                target = source.with_suffix(".mp3")
+                try:
+                    to_mp3(job_id, source, target)
+                except Exception:  # fica o áudio original: a pessoa recebe na mesma o ficheiro
+                    app.logger.exception(f"Sem MP3 no job {job_id}; segue o ficheiro {source.name}")
+                    continue
+                source.unlink(missing_ok=True)
+                files[i] = target
+            check_cancel()
 
         save_job(job_id, {
             "status": "done",
@@ -1927,29 +1941,41 @@ def _duration(source, safety):
     return int(found[1]) * 3600 + int(found[2]) * 60 + float(found[3]) if found else 0.0
 
 
+def to_mp3(job_id, source: Path, target: Path):
+    """Converte para MP3 só com o FFmpeg: não precisa de ffprobe."""
+    safety = ["-protocol_whitelist", "file", "-format_whitelist", SAFE_INPUT_FORMATS]
+    duration = _duration(source, safety)
+    errors = target.with_name(".ffmpeg.log")
+    with open(errors, "w", encoding="utf-8") as log:
+        proc = subprocess.Popen(
+            [_tool("ffmpeg") or "ffmpeg", "-y", "-v", "error", *safety, "-i", str(source), "-vn",
+             "-c:a", "libmp3lame", "-b:a", "192k", "-progress", "pipe:1", "-nostats", str(target)],
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=log, text=True)
+        saved_at = 0.0
+        for line in proc.stdout:
+            if is_cancelled(job_id):
+                proc.kill()
+                break
+            key, _, value = line.strip().partition("=")
+            if key == "out_time_us" and value.isdigit() and duration and time.monotonic() - saved_at > 0.5:
+                saved_at = time.monotonic()
+                save_job(job_id, {"percent": min(99, int(value) / 10_000 / duration)})
+        code = proc.wait()
+    detail = errors.read_text(encoding="utf-8", errors="replace").strip()[-600:]
+    errors.unlink(missing_ok=True)
+    if code != 0 or not target.is_file() or not target.stat().st_size:
+        target.unlink(missing_ok=True)
+        app.logger.error(f"FFmpeg falhou ({code}) no job {job_id}: {detail}")
+        raise RuntimeError("Não foi possível converter: o ficheiro não tem áudio ou o formato não é suportado.")
+
+
 def run_convert(job_id, source: Path, title: str, remove_source: bool):
     job_folder = DOWNLOAD_DIR / job_id
     target = job_folder / (safe_stem(title) + ".mp3")
-    safety = ["-protocol_whitelist", "file", "-format_whitelist", SAFE_INPUT_FORMATS]
     try:
         with download_slots:
             save_job(job_id, {"status": "processing"})
-            duration = _duration(source, safety)
-            proc = subprocess.Popen(
-                [_tool("ffmpeg"), "-y", "-v", "error", *safety, "-i", str(source), "-vn",
-                 "-c:a", "libmp3lame", "-b:a", "192k", "-progress", "pipe:1", "-nostats", str(target)],
-                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
-            saved_at = 0.0
-            for line in proc.stdout:
-                if is_cancelled(job_id):
-                    proc.kill()
-                    break
-                key, _, value = line.strip().partition("=")
-                if key == "out_time_us" and value.isdigit() and duration and time.monotonic() - saved_at > 0.5:
-                    saved_at = time.monotonic()
-                    save_job(job_id, {"percent": min(99, int(value) / 10_000 / duration)})
-            if proc.wait() != 0 or not target.is_file() or not target.stat().st_size:
-                raise RuntimeError("Não foi possível converter: o ficheiro não tem áudio ou o formato não é suportado.")
+            to_mp3(job_id, source, target)
         save_job(job_id, {
             "status": "done", "percent": 100, "filename": target.name, "files": [target.name],
             "file_path": str(target), "folder": str(job_folder), "total_bytes": target.stat().st_size,

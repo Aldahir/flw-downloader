@@ -17,7 +17,7 @@ export function openFound({ url, info, onStarted = null }) {
   const rows = [
     { v: '', label: 'Melhor qualidade', sub: !isList && quals[0] ? `até ${quals[0].height}p` : '', size: isList ? 0 : quals[0]?.size, ic: 'play' },
     ...quals.map((q) => ({ v: String(q.height), label: isList ? `Até ${q.height}p` : q.height >= 720 ? `Vídeo HD · ${q.height}p` : `Vídeo SD · ${q.height}p`, size: q.size, ic: 'film' })),
-    { v: 'audio', label: 'Só áudio', sub: 'No formato original; podes converter para MP3 quando terminar', ic: 'captions' },
+    { v: 'audio', label: 'Só áudio', sub: 'Sem imagem, em MP3', ic: 'captions' },
   ];
   const p = prefs();
   const preferred = p.kind === 'audio' ? 'audio' : p.height ? String(quals.map((q) => q.height).find((x) => x <= p.height) || '') : '';
