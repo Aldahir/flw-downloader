@@ -113,6 +113,26 @@ if not _find_runtime(JS_RUNTIME) and _find_runtime("deno"):
     JS_RUNTIME = "deno"
 JS_PATH = _find_runtime(JS_RUNTIME)
 
+def own_ffmpeg(folder: Path):
+    """A pasta, se o `ffmpeg` e o `ffprobe` dela arrancarem mesmo; senão o motivo, para o diagnóstico."""
+    for name in ("ffmpeg", "ffprobe"):
+        program = folder / name
+        if not program.is_file():
+            return None, f"falta {name}"
+        try:
+            done = subprocess.run([str(program), "-version"], stdin=subprocess.DEVNULL, capture_output=True, timeout=20)
+        except (OSError, subprocess.SubprocessError) as error:
+            return None, f"{name}: {getattr(error, 'strerror', None) or type(error).__name__}"
+        if done.returncode != 0:
+            return None, f"{name}: terminou com o código {done.returncode}"
+    return str(folder), None
+
+
+# A pasta `bin` ao lado da aplicação (a raiz da conta, no cPanel) só é usada se os programas funcionarem.
+BIN_PROBLEM = None
+if not FFMPEG_LOCATION:
+    FFMPEG_LOCATION, BIN_PROBLEM = own_ffmpeg(BASE_DIR.parent / "bin")
+
 # Alojamento sem FFmpeg nem Terminal: usa o que vem no pacote pip imageio-ffmpeg (sem ffprobe).
 if not FFMPEG_LOCATION and not shutil.which("ffmpeg"):
     try:
@@ -994,6 +1014,8 @@ def api_health():
         "ffmpeg_location": FFMPEG_LOCATION or ("do sistema" if shutil.which("ffmpeg") else "não encontrado"),
         "js_runtime": JS_RUNTIME,
         "ffmpeg_ok": _runs(_tool("ffmpeg"), "-version"),
+        "ffprobe_ok": _runs(_tool("ffprobe"), "-version"),
+        "bin_problem": BIN_PROBLEM,
         "js_ok": _runs(JS_PATH, "--version"),
         "force_generic_extractor": FORCE_GENERIC_EXTRACTOR,
         "cleanup_ttl_hours": DOWNLOAD_TTL_HOURS,
@@ -1622,6 +1644,20 @@ def job_file(job):
     return max(files, key=lambda f: f.stat().st_size, default=None)
 
 
+def has_sound(path: Path):
+    """Se o ficheiro tem faixa de áudio; `None` quando não há ffprobe para saber."""
+    probe = _tool("ffprobe")
+    if not probe:
+        return None
+    try:
+        done = subprocess.run([probe, "-v", "error", "-select_streams", "a", "-show_entries", "stream=codec_type",
+                               "-of", "csv=p=0", str(path)], stdin=subprocess.DEVNULL, capture_output=True,
+                              text=True, errors="replace", timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return "audio" in done.stdout if done.returncode == 0 else None
+
+
 class JobCancelled(Exception):
     pass
 
@@ -1629,6 +1665,8 @@ class JobCancelled(Exception):
 def friendly_error(error):
     """Explica em português as falhas mais comuns do yt-dlp."""
     text = ANSI_RE.sub("", str(error))
+    if "unable to obtain file audio codec" in text:
+        return "O ficheiro que a origem enviou não tem som, por isso não há MP3. Tenta outra vez mais tarde."
     for marker, message in (
         ("DRM", "Este serviço (como o Spotify) protege os ficheiros contra cópia e não permite descarregar."),
         ("No video could be found", "Esta publicação não tem vídeo."),
@@ -1645,7 +1683,8 @@ def build_format(mode, height, format_id, has_ffmpeg):
     """Traduz o pedido da app num selector do yt-dlp que traz sempre som."""
     if mode == "audio":
         chosen = f"{format_id}/" if format_id and not format_id.startswith("best") else ""
-        return f"{chosen}bestaudio[ext=m4a]/bestaudio/best"
+        # Sem faixa só de áudio, um formato que diga ter som; no Facebook são o `hd` e o `sd`.
+        return f"{chosen}bestaudio[ext=m4a]/bestaudio/best[acodec!=none]/hd/sd/best"
     limit = f"[height<={height}]" if height else ""
     if not has_ffmpeg:
         return f"best{limit}[ext=mp4]/best{limit}/best"
@@ -1763,20 +1802,59 @@ def _run_download(job_id, url, mode="video", height=None, format_id=None, is_pla
         "noplaylist": not is_playlist,
         "outtmpl": str(job_folder / "%(title).80s.%(ext)s"),
     })
-    # O MP3 é feito depois, por to_mp3: o passo do yt-dlp falha em servidores sem ffprobe.
-    if has_ffmpeg and mode != "audio":
+    if has_ffmpeg and mode == "audio":
+        opts["postprocessors"] = [{"key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "192"}]
+    elif has_ffmpeg:
         opts["merge_output_format"] = "mp4"
 
     try:
         check_cancel()
-        with yt_dlp.YoutubeDL(opts) as ydl:
-            info = ydl.extract_info(url, download=False)
-            if not info:
-                raise RuntimeError("Não foi possível obter o conteúdo deste link.")
-            state["parts"] = len(info.get("requested_formats") or []) or 1
-            title = (info.get("title") or "")[:255]
-            save_job(job_id, {"title": title, "status": "downloading"})
-            ydl.process_ie_result(info, download=True)
+
+        def fetch(choice):
+            with yt_dlp.YoutubeDL({**opts, "format": choice}) as ydl:
+                info = ydl.extract_info(url, download=False)
+                if not info:
+                    raise RuntimeError("Não foi possível obter o conteúdo deste link.")
+                state["parts"] = len(info.get("requested_formats") or []) or 1
+                state["formats"] = (info.get("format_id"), [
+                    (f.get("format_id"), f.get("ext"), f.get("vcodec"), f.get("acodec"), f.get("height"))
+                    for f in info.get("formats") or []])
+                title = (info.get("title") or "")[:255]
+                save_job(job_id, {"title": title, "status": "downloading"})
+                ydl.process_ie_result(info, download=True)
+                return info
+
+        def discard():
+            for f in job_folder.iterdir():
+                if f.is_file() and not f.name.startswith(("job.json", ".")):
+                    f.unlink(missing_ok=True)
+
+        def silent():
+            """Há ficheiros descarregados e nenhum tem som."""
+            media = [f for f in job_folder.iterdir() if f.is_file() and not f.name.startswith(("job.json", "."))]
+            return bool(media) and all(has_sound(f) is False for f in media)
+
+        # O Facebook entrega a alguns servidores versões sem som: experimentam-se as outras.
+        host = (urlparse(url).hostname or "").lower()
+        facebook = host.endswith(("facebook.com", "fb.watch"))
+        choices = [opts["format"], *(("sd", "hd") if facebook and not is_playlist else ())]
+        for number, choice in enumerate(choices):
+            last = number == len(choices) - 1
+            try:
+                fetch(choice)
+            except DownloadError as error:
+                no_sound = "unable to obtain file audio codec" in str(error)
+                # Uma alternativa que o link não tem não é motivo para desistir das seguintes.
+                if last or not (no_sound or number):
+                    raise
+                app.logger.warning(f"Job {job_id}: o formato {choice} não serviu; a tentar outro")
+            else:
+                if last or not facebook or not silent():
+                    break
+                app.logger.warning(f"Job {job_id}: o formato {choice} veio sem som; a tentar outro")
+            check_cancel()
+            discard()
+            state.update({"finished": 0, "percent": 0.0})
         check_cancel()
 
         files = sorted(
@@ -1796,21 +1874,6 @@ def _run_download(job_id, url, mode="video", height=None, format_id=None, is_pla
             if clean != f:
                 files[i] = f.rename(clean)
 
-        if has_ffmpeg and mode == "audio":
-            save_job(job_id, {"status": "processing", "speed": "", "eta": ""})
-            for i, source in enumerate(files):
-                if source.suffix.lower() == ".mp3":
-                    continue
-                target = source.with_suffix(".mp3")
-                try:
-                    to_mp3(job_id, source, target)
-                except Exception:  # fica o áudio original: a pessoa recebe na mesma o ficheiro
-                    app.logger.exception(f"Sem MP3 no job {job_id}; segue o ficheiro {source.name}")
-                    continue
-                source.unlink(missing_ok=True)
-                files[i] = target
-            check_cancel()
-
         save_job(job_id, {
             "status": "done",
             "percent": 100,
@@ -1829,6 +1892,8 @@ def _run_download(job_id, url, mode="video", height=None, format_id=None, is_pla
             delete_job(job_id)
         else:
             app.logger.error(f"Erro no job {job_id} ({url}):\n{traceback.format_exc()}")
+            if state.get("formats"):  # para perceber o que a origem ofereceu a este servidor
+                app.logger.error(f"Job {job_id}: escolhido e disponíveis: {state['formats']}")
             save_job(job_id, {"status": "error", "error": friendly_error(e)})
     finally:
         if is_cancelled(job_id):
@@ -1941,41 +2006,29 @@ def _duration(source, safety):
     return int(found[1]) * 3600 + int(found[2]) * 60 + float(found[3]) if found else 0.0
 
 
-def to_mp3(job_id, source: Path, target: Path):
-    """Converte para MP3 só com o FFmpeg: não precisa de ffprobe."""
-    safety = ["-protocol_whitelist", "file", "-format_whitelist", SAFE_INPUT_FORMATS]
-    duration = _duration(source, safety)
-    errors = target.with_name(".ffmpeg.log")
-    with open(errors, "w", encoding="utf-8") as log:
-        proc = subprocess.Popen(
-            [_tool("ffmpeg") or "ffmpeg", "-y", "-v", "error", *safety, "-i", str(source), "-vn",
-             "-c:a", "libmp3lame", "-b:a", "192k", "-progress", "pipe:1", "-nostats", str(target)],
-            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=log, text=True)
-        saved_at = 0.0
-        for line in proc.stdout:
-            if is_cancelled(job_id):
-                proc.kill()
-                break
-            key, _, value = line.strip().partition("=")
-            if key == "out_time_us" and value.isdigit() and duration and time.monotonic() - saved_at > 0.5:
-                saved_at = time.monotonic()
-                save_job(job_id, {"percent": min(99, int(value) / 10_000 / duration)})
-        code = proc.wait()
-    detail = errors.read_text(encoding="utf-8", errors="replace").strip()[-600:]
-    errors.unlink(missing_ok=True)
-    if code != 0 or not target.is_file() or not target.stat().st_size:
-        target.unlink(missing_ok=True)
-        app.logger.error(f"FFmpeg falhou ({code}) no job {job_id}: {detail}")
-        raise RuntimeError("Não foi possível converter: o ficheiro não tem áudio ou o formato não é suportado.")
-
-
 def run_convert(job_id, source: Path, title: str, remove_source: bool):
     job_folder = DOWNLOAD_DIR / job_id
     target = job_folder / (safe_stem(title) + ".mp3")
+    safety = ["-protocol_whitelist", "file", "-format_whitelist", SAFE_INPUT_FORMATS]
     try:
         with download_slots:
             save_job(job_id, {"status": "processing"})
-            to_mp3(job_id, source, target)
+            duration = _duration(source, safety)
+            proc = subprocess.Popen(
+                [_tool("ffmpeg"), "-y", "-v", "error", *safety, "-i", str(source), "-vn",
+                 "-c:a", "libmp3lame", "-b:a", "192k", "-progress", "pipe:1", "-nostats", str(target)],
+                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+            saved_at = 0.0
+            for line in proc.stdout:
+                if is_cancelled(job_id):
+                    proc.kill()
+                    break
+                key, _, value = line.strip().partition("=")
+                if key == "out_time_us" and value.isdigit() and duration and time.monotonic() - saved_at > 0.5:
+                    saved_at = time.monotonic()
+                    save_job(job_id, {"percent": min(99, int(value) / 10_000 / duration)})
+            if proc.wait() != 0 or not target.is_file() or not target.stat().st_size:
+                raise RuntimeError("Não foi possível converter: o ficheiro não tem áudio ou o formato não é suportado.")
         save_job(job_id, {
             "status": "done", "percent": 100, "filename": target.name, "files": [target.name],
             "file_path": str(target), "folder": str(job_folder), "total_bytes": target.stat().st_size,

@@ -228,49 +228,101 @@ class Api(unittest.TestCase):
             self.assertIn("JWT_SECRET_KEY", run.stderr)
 
 
-class AudioWithoutFfprobe(unittest.TestCase):
-    """O áudio descarregado vira MP3 só com o FFmpeg; se não der, segue o original."""
+class OwnFfmpeg(unittest.TestCase):
+    """A pasta `bin` só conta se os dois programas arrancarem."""
 
-    def run_audio(self, convert):
+    def program(self, folder, name, body):
+        (folder / name).write_text(body)
+        (folder / name).chmod(0o755)
+
+    def test_only_working_programs_are_used(self):
+        folder = Path(tempfile.mkdtemp(prefix="flw-bin-"))
+        self.assertEqual(api.own_ffmpeg(folder), (None, "falta ffmpeg"))
+        self.program(folder, "ffmpeg", "#!/bin/sh\nexit 0\n")
+        self.assertEqual(api.own_ffmpeg(folder), (None, "falta ffprobe"))
+        self.program(folder, "ffprobe", "isto nao e um programa")
+        self.assertIsNone(api.own_ffmpeg(folder)[0])
+        self.program(folder, "ffprobe", "#!/bin/sh\nexit 1\n")
+        self.assertEqual(api.own_ffmpeg(folder), (None, "ffprobe: terminou com o código 1"))
+        self.program(folder, "ffprobe", "#!/bin/sh\nexit 0\n")
+        self.assertEqual(api.own_ffmpeg(folder), (str(folder), None))
+
+
+class AudioFormat(unittest.TestCase):
+    """O pedido de áudio tem de escolher um formato com som, mesmo sem faixa só de áudio."""
+
+    def chosen(self, formats):
+        info = {"id": "x", "title": "x", "extractor": "facebook", "extractor_key": "Facebook",
+                "webpage_url": "https://exemplo.test/x",
+                "formats": [{"url": f"https://exemplo.test/{f['format_id']}", **f} for f in formats]}
+        with api.yt_dlp.YoutubeDL({"quiet": True, "format": api.build_format("audio", None, None, True),
+                                   "simulate": True}) as ydl:
+            return ydl.process_ie_result(info, download=False)["format_id"]
+
+    video = {"format_id": "v", "ext": "mp4", "vcodec": "avc1", "acodec": "none", "height": 1920}
+
+    def test_prefers_the_audio_track(self):
+        audio = {"format_id": "a", "ext": "m4a", "vcodec": "none", "acodec": "mp4a.40.5"}
+        self.assertEqual(self.chosen([self.video, {"format_id": "hd", "ext": "mp4"}, audio]), "a")
+
+    def test_falls_back_to_the_muxed_file_not_the_silent_video(self):
+        muxed = [{"format_id": "sd", "ext": "mp4"}, {"format_id": "hd", "ext": "mp4"}]
+        self.assertEqual(self.chosen([*muxed, self.video]), "hd")
+
+
+class SilentFacebook(unittest.TestCase):
+    """Quando uma versão chega sem som, a app experimenta as outras."""
+
+    def run_job(self, with_sound, mode="audio", url="https://www.facebook.com/share/r/x/"):
         job = uuid.uuid4().hex
-        api.save_job(job, initial={"id": job, "user_id": None, "url": "x", "format_id": None, "status": "queued",
+        api.save_job(job, initial={"id": job, "user_id": None, "url": url, "format_id": None, "status": "queued",
                                    "percent": 0, "speed": "", "eta": "", "files": [], "error": None,
                                    "created_at": "2026-12-29T10:00:00+00:00"})
+        tried = self.tried = []
 
         class Fake:
-            def __init__(fake, opts):
-                self.opts = opts
+            def __init__(self, opts):
+                self.format = opts["format"]
 
-            def __enter__(fake):
-                return fake
+            def __enter__(self):
+                return self
 
-            def __exit__(fake, *args):
+            def __exit__(self, *args):
                 return False
 
-            def extract_info(fake, url, download):
-                return {"title": "som"}
+            def extract_info(self, url, download):
+                return {"title": "clip"}
 
-            def process_ie_result(fake, info, download):
-                (api.DOWNLOAD_DIR / job / "som.m4a").write_bytes(b"audio")
+            def process_ie_result(self, info, download):
+                tried.append(self.format)
+                sound = self.format in with_sound
+                (api.DOWNLOAD_DIR / job / "clip.mp4").write_bytes(b"som" if sound else b"mudo")
+                if mode == "audio" and not sound:
+                    raise api.DownloadError("Postprocessing: unable to obtain file audio codec with ffprobe")
 
-        with mock.patch.object(api.yt_dlp, "YoutubeDL", Fake), mock.patch.object(api, "FFMPEG_LOCATION", "/x/ffmpeg"), \
-                mock.patch.object(api, "to_mp3", convert):
-            api.run_download(job, "https://exemplo.test/v", "audio")
+        with mock.patch.object(api.yt_dlp, "YoutubeDL", Fake), \
+                mock.patch.object(api, "has_sound", lambda path: path.read_bytes() == b"som"):
+            api.run_download(job, url, mode)
         result = api.load_job(job)
         api.delete_job(job)
         return result
 
-    def test_mp3_without_the_ytdlp_step(self):
-        result = self.run_audio(lambda job, source, target: target.write_bytes(b"mp3"))
-        self.assertEqual((result["status"], result["files"]), ("done", ["som.mp3"]))
-        self.assertNotIn("postprocessors", self.opts)
+    def test_audio_moves_to_the_next_version(self):
+        result = self.run_job({"sd"})
+        self.assertEqual((result["status"], len(self.tried), self.tried[-1]), ("done", 2, "sd"))
 
-    def test_keeps_the_original_when_conversion_fails(self):
-        def broken(job, source, target):
-            raise RuntimeError("sem codificador")
+    def test_video_moves_to_the_next_version(self):
+        result = self.run_job({"hd"}, mode="video")
+        self.assertEqual((result["status"], self.tried[1:]), ("done", ["sd", "hd"]))
 
-        result = self.run_audio(broken)
-        self.assertEqual((result["status"], result["files"]), ("done", ["som.m4a"]))
+    def test_all_silent_gives_a_clear_message(self):
+        result = self.run_job(set())
+        self.assertEqual(result["status"], "error")
+        self.assertIn("não tem som", result["error"])
+
+    def test_other_sites_are_not_retried(self):
+        result = self.run_job(set(), mode="video", url="https://exemplo.test/v")
+        self.assertEqual((result["status"], len(self.tried)), ("done", 1))
 
 
 if __name__ == "__main__":
