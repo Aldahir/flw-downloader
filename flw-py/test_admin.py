@@ -3,6 +3,7 @@
     python test_admin.py
 """
 from unittest import mock
+import mailer
 import email_templates
 import gzip
 import hashlib
@@ -320,6 +321,14 @@ class Communication(Base):
         self.assertIn(email, scheduler.audience_emails(self.db, "all"))
         self.assertEqual(self.client.post(f"/newsletter/cancelar/{token}").status_code, 200)
         self.assertNotIn(email, scheduler.audience_emails(self.db, "all"))
+
+
+    def test_email_keeps_pasted_accents(self):
+        self.login()
+        self.post("/admin/emails/send", audience="user", email="a@exemplo.test",
+                  subject="na\u0303o", body="Ola\u0301\n[bota\u0303o]")
+        row = self.db("SELECT subject, body FROM email_outbox ORDER BY id DESC LIMIT 1", (), "one")
+        self.assertEqual((row["subject"], row["body"].split()), ("n\u00e3o", ["Ol\u00e1", "[bot\u00e3o]"]))
 
 
 class Content(Base):

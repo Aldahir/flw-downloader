@@ -2,6 +2,7 @@
 from flask import abort, g, request
 
 import re
+import unicodedata
 import mailer
 import scheduler
 import store
@@ -133,7 +134,8 @@ def routes(panel):
     @panel.route("/emails/send", "comms", methods=("POST",))
     def email_send():
         form = request.form
-        subject, body = form.get("subject", "").strip(), form.get("body", "").strip()
+        # Texto colado no Mac pode trazer o acento separado da letra; a base troca-o por "?".
+        subject, body = (unicodedata.normalize("NFC", form.get(k, "").strip()) for k in ("subject", "body"))
         audience = form.get("audience")
         if not subject or not body or audience not in ("all", "free", "paid", "user"):
             return panel.done("emails", "Preenche o assunto, o texto e os destinatários.", "error")
