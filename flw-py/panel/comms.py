@@ -1,6 +1,7 @@
 """Mensagens recebidas (separadas por tipo), notificações e emails."""
 from flask import abort, g, request
 
+import re
 import mailer
 import scheduler
 import store
@@ -10,6 +11,13 @@ BOXES = {"report": "Denúncias", "complaint": "Reclamações", "contact": "Conta
 STATES = {"new": "Novo", "open": "Em tratamento", "done": "Resolvido"}
 # Denúncias antigas chegavam como contacto ou reclamação com o assunto "Denúncia: …".
 IS_REPORT = "(kind = 'report' OR subject LIKE 'Denúncia:%%')"
+
+
+def personalise(text, name):
+    """Troca {nome} pelo nome da conta; sem nome, desaparece com a vírgula que o antecede."""
+    if name:
+        return text.replace("{nome}", name)
+    return re.sub(r",?[ \t]*\{nome\}", "", text)
 
 
 def _condition(box):
@@ -136,7 +144,9 @@ def routes(panel):
         else:
             targets = scheduler.audience_emails(db, audience)
         for email in targets:
-            scheduler.queue_email(db, email, subject, body)
+            row = db("SELECT name FROM users WHERE email = %s", (email,), "one")
+            name = (row or {}).get("name", "").strip()
+            scheduler.queue_email(db, email, personalise(subject, name), personalise(body, name))
         sent = scheduler.send_queued(db, 5)  # o resto segue pelo agendador
         panel.audit("email enviado", f"{subject} ({len(targets)})")
         left = len(targets) - sent

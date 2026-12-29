@@ -39,6 +39,8 @@ def audience_emails(db_run, audience, user_id=None):
         where += f" AND {paid}"
     elif audience == "free":
         where += f" AND NOT {paid}"
+    if audience != "user":  # quem pediu para sair não recebe envios em massa
+        where += " AND u.email NOT IN (SELECT email FROM email_optout)"
     return [r["email"] for r in db_run(f"SELECT u.email FROM users u WHERE {where}", params, "all")]
 
 
@@ -91,7 +93,8 @@ def send_queued(db_run, limit=EMAILS_PER_RUN):
                       "ORDER BY id LIMIT %s", (limit,), "all"):
         if db_run("UPDATE email_outbox SET sent_at = %s WHERE id = %s AND sent_at IS NULL", (store.now(), row["id"])):
             mailer.send(db_run, row["to_email"], "admin_message",
-                        {"subject": row["subject"], "body": row["body"]}, wait=True)
+                        {"subject": row["subject"], "body": row["body"],
+                         "unsubscribe_email": row["to_email"]}, wait=True)
             sent += 1
     return sent
 

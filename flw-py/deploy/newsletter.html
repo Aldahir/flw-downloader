@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <title>Remover da newsletter</title>
+  <style>
+    body{margin:0;background:#eef0f5;color:#1d2230;font-family:'Segoe UI',Arial,sans-serif}
+    main{max-width:420px;margin:48px auto;padding:32px 24px;background:#fff;border-radius:20px;text-align:center}
+    span{background:#ffd84a;padding:2px 6px;font-weight:bold}
+    button{background:#1b8078;color:#fff;border:0;border-radius:999px;font-size:16px;font-weight:bold;padding:14px 28px;cursor:pointer}
+  </style>
+</head>
+<body><main><span>FLW Downloader</span>
+<h1>Remover da newsletter</h1>
+<p id="info">Deixas de receber as nossas novidades e lembretes. Os avisos da conta continuam a chegar.</p>
+<form method="post" id="form"><button>Remover o meu email</button></form>
+<script>
+  var t = new URLSearchParams(location.search).get('t') || '';
+  var form = document.getElementById('form');
+  if (/^[\w-]+\.[0-9a-f]{32}$/.test(t)) {
+    form.action = 'https://api.twoceansmining.ao/newsletter/cancelar/' + t;
+  } else {
+    form.hidden = true;
+    document.getElementById('info').textContent = 'Para remover o teu email, abre a ligação que está no rodapé de um email nosso.';
+  }
+</script>
+</main></body></html>

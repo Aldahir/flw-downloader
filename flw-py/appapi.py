@@ -11,9 +11,10 @@ from datetime import timedelta
 from pathlib import Path
 from urllib.parse import urlparse
 
-from flask import g, jsonify, request
+from flask import g, jsonify, request, render_template
 
 import billing
+import email_templates
 import store
 
 QUESTIONS = {
@@ -152,6 +153,24 @@ def register(app, require_jwt, db_run, password_matches, cookie_target):
         if not security["allow_registrations"] and path == "/api/auth/register":
             return jsonify({"error": "De momento não estamos a aceitar contas novas."}), 403
         return None
+
+    @app.route("/abrir", methods=["GET"])
+    def open_app():
+        """Destino do botão dos emails: os programas de email não abrem flwdownloader://."""
+        return render_template("open.html")
+
+    @app.route("/newsletter/cancelar/<token>", methods=["GET", "POST"])
+    def unsubscribe(token):
+        email = email_templates.email_from_token(token)
+        if email and request.method == "POST":  # só o botão cancela; abrir o link não basta
+            store.ensure(db_run)
+            db_run("INSERT IGNORE INTO email_optout (email, at) VALUES (%s, %s)", (email, store.now()))
+            try:  # a lista da versão web vive na mesma base, quando existe
+                db_run("UPDATE newsletter_subscribers SET unsubscribed_at = %s WHERE email = %s", (store.now(), email))
+            except Exception:
+                app.logger.info("Sem lista de newsletter da versão web")
+        state = "invalid" if not email else "done" if request.method == "POST" else "ask"
+        return render_template("unsubscribe.html", state=state), 200 if email else 400
 
     seen = set()
 

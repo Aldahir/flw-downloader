@@ -2,6 +2,8 @@
 
     python test_admin.py
 """
+from unittest import mock
+import email_templates
 import gzip
 import hashlib
 import io
@@ -286,6 +288,38 @@ class Communication(Base):
         self.assertEqual(self.db(waiting, (), "one")["n"], 2)
         self.assertEqual(scheduler.run(self.db, api.get_db)["emails"], 2)
         self.assertEqual(self.db(waiting, (), "one")["n"], 0)
+
+
+    def test_email_name_and_app_button(self):
+        self.db("DELETE FROM users")
+        self.account()
+        user = self.db("SELECT name, email FROM users", (), "one")
+        self.login()
+        self.post("/admin/emails/send", audience="user", email=user["email"], subject="Olá {nome}",
+                  body="Olá, {nome}!\n[botão]")
+        row = self.db("SELECT subject, body FROM email_outbox ORDER BY id DESC LIMIT 1", (), "one")
+        self.assertEqual(row["subject"], f"Olá {user['name']}")
+        with mock.patch.dict(os.environ, {"PUBLIC_URL": "https://exemplo.test"}):
+            _, text, page = email_templates.render("admin_message", row)
+        self.assertEqual(text.count("Olá, "), 1)
+        self.assertIn('href="https://exemplo.test/abrir"', page)
+        self.assertNotIn("[botão]", page)
+        self.assertEqual(self.client.get("/abrir").status_code, 200)
+
+
+    def test_unsubscribe(self):
+        self.db("DELETE FROM users")
+        self.db("DELETE FROM email_outbox")
+        self.account()
+        email = self.db("SELECT email FROM users", (), "one")["email"]
+        _, _, page = email_templates.render("admin_message", {"subject": "A", "body": "B", "unsubscribe_email": email})
+        self.assertIn("newsletter.html?t=", page)
+        token = email_templates.unsubscribe_token(email)
+        self.assertEqual(self.client.post(f"/newsletter/cancelar/{token}x").status_code, 400)
+        self.client.get(f"/newsletter/cancelar/{token}")
+        self.assertIn(email, scheduler.audience_emails(self.db, "all"))
+        self.assertEqual(self.client.post(f"/newsletter/cancelar/{token}").status_code, 200)
+        self.assertNotIn(email, scheduler.audience_emails(self.db, "all"))
 
 
 class Content(Base):

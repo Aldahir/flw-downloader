@@ -86,6 +86,8 @@ TABLES = [
         INDEX (send_at), INDEX (user_id))""",
     """CREATE TABLE IF NOT EXISTS notification_reads (
         notification_id INT NOT NULL, user_id INT NOT NULL, PRIMARY KEY (notification_id, user_id))""",
+    """CREATE TABLE IF NOT EXISTS email_optout (
+        email VARCHAR(200) NOT NULL PRIMARY KEY, at DATETIME NOT NULL)""",
     """CREATE TABLE IF NOT EXISTS email_outbox (
         id BIGINT AUTO_INCREMENT PRIMARY KEY, to_email VARCHAR(200) NOT NULL, subject VARCHAR(200) NOT NULL,
         body TEXT NOT NULL, created_at DATETIME NOT NULL, sent_at DATETIME NULL, INDEX (sent_at))""",

@@ -3,6 +3,9 @@
 Os valores são sempre escapados. Os botões e ligações só aparecem com PUBLIC_URL definido
 (endereço da aplicação web); os dados da empresa vêm de COMPANY_NAME, _NIF, _ADDRESS e _EMAIL.
 """
+import hmac
+import hashlib
+import base64
 import html
 import os
 import re
@@ -221,9 +224,45 @@ TEMPLATES = {
         [("Utilizador", d.get("email")), ("Pedido", d.get("id"))], ("Abrir pedidos", "#/admin")),
 }
 
+# Página de remoção, na raiz do site.
+UNSUBSCRIBE_PAGE = "https://twoceansmining.ao/newsletter.html"
+
+
+def _sign(data):
+    key = os.getenv("JWT_SECRET_KEY", "").encode()
+    return hmac.new(key, b"unsubscribe:" + data, hashlib.sha256).hexdigest()[:32]
+
+
+def unsubscribe_token(email):
+    data = email.strip().lower().encode()
+    return base64.urlsafe_b64encode(data).decode().rstrip("=") + "." + _sign(data)
+
+
+def email_from_token(token):
+    """O email de um link de remoção; `None` se o link foi alterado."""
+    try:
+        encoded, signature = token.split(".")
+        data = base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4))
+        return data.decode() if hmac.compare_digest(signature, _sign(data)) else None
+    except (ValueError, TypeError):
+        return None
+
+
 # Mensagens escritas na administração.
-TEMPLATES["admin_message"] = lambda d: _t(d.get("subject") or "Mensagem do FLW Downloader",
-                                          d.get("subject") or "Mensagem", [_hello(d), *_lines(d.get("body"))])
+APP_BUTTON = "[botão]"  # uma linha só com isto vira o botão que abre a app
+
+
+def _admin_message(d):
+    lines = _lines(d.get("body"))
+    text = [s for s in lines if s.strip().lower() != APP_BUTTON]
+    if not (text and text[0].startswith("Olá")):  # quem já cumprimenta não leva dois "Olá"
+        text.insert(0, _hello(d))
+    subject = d.get("subject")
+    return _t(subject or "Mensagem do FLW Downloader", subject or "Mensagem", text,
+              cta=("Abrir o FLW Downloader", "abrir") if len(lines) > len([s for s in lines if s.strip().lower() != APP_BUTTON]) else None)
+
+
+TEMPLATES["admin_message"] = _admin_message
 
 ALIASES = {"password_reset": "password_code"}  # nome antigo usado pela API
 
@@ -237,8 +276,14 @@ def render(name, data=None):
     esc = lambda s: html.escape(str(s if s is not None else ""))  # noqa: E731
     base = os.getenv("PUBLIC_URL", "").rstrip("/")
     facts = [(k, v) for k, v in t["facts"] if v not in (None, "")]
-    cta = t["cta"] if base else None
+    # O botão que abre a app não pode desaparecer por faltar o PUBLIC_URL.
+    link_base = base or ("https://api.twoceansmining.ao" if t["cta"] and t["cta"][1] == "abrir" else "")
+    cta = t["cta"] if link_base else None
     unsub = f"{base}/newsletter/cancelar/{quote(str(t['unsubscribe']), safe='')}" if base and t["unsubscribe"] else None
+    address = (data or {}).get("unsubscribe_email")
+    if address:
+        page_url = os.getenv("UNSUBSCRIBE_URL") or UNSUBSCRIBE_PAGE
+        unsub = f"{page_url}?t={unsubscribe_token(address)}"
     nif = os.getenv("COMPANY_NIF")
     company = " · ".join(filter(None, [os.getenv("COMPANY_NAME"), f"NIF {nif}" if nif else "",
                                        os.getenv("COMPANY_ADDRESS"), os.getenv("COMPANY_EMAIL")]))
@@ -260,7 +305,7 @@ def render(name, data=None):
                  'font-size:34px;font-weight:bold;letter-spacing:10px;font-family:Consolas,monospace;color:#1d2230">'
                  f'{esc(t["code"])}</p>')
     if cta:
-        body += (f'<p style="margin:6px 0 20px"><a href="{esc(base + "/" + cta[1])}" style="display:inline-block;'
+        body += (f'<p style="margin:6px 0 20px"><a href="{esc(link_base + "/" + cta[1])}" style="display:inline-block;'
                  'background:#1b8078;color:#ffffff;text-decoration:none;font-weight:bold;font-size:16px;'
                  f'padding:13px 26px;border-radius:999px">{esc(cta[0])}</a></p>')
     if t["note"]:
@@ -292,7 +337,7 @@ def render(name, data=None):
     text = "\n".join([
         t["title"], "", *t["text"], "", f"Código: {t['code']}" if t["code"] else "",
         *[f"- {x}" for x in t["items"] or []], *[f"{k}: {v}" for k, v in facts],
-        f"\n{cta[0]}: {base}/{cta[1]}" if cta else "", f"\n{t['note']}" if t["note"] else "",
+        f"\n{cta[0]}: {link_base}/{cta[1]}" if cta else "", f"\n{t['note']}" if t["note"] else "",
         f"\nCancelar a newsletter: {unsub}" if unsub else "", f"\n{company}" if company else "",
     ])
     subject = re.sub(r"[\r\n]+", " ", t["subject"])
