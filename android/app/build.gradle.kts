@@ -37,6 +37,20 @@ android {
         versionName = flutter.versionName
     }
 
+    // Bibliotecas nativas comprimidas: o instalador fica com cerca de metade do tamanho.
+    // Os plugins trazem bibliotecas para todos os processadores; ficam só as do alvo pedido
+    // (`--target-platform`), para cada instalador levar apenas o que o telemóvel usa.
+    val abis = mapOf("android-arm" to "armeabi-v7a", "android-arm64" to "arm64-v8a", "android-x64" to "x86_64")
+    val targets = (project.findProperty("target-platform") as String?)?.split(",").orEmpty()
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+            if (targets.isNotEmpty()) {
+                abis.filterKeys { it !in targets }.values.forEach { excludes.add("lib/$it/**") }
+            }
+        }
+    }
+
     signingConfigs {
         if (!keyProperties.isEmpty) {
             create("release") {

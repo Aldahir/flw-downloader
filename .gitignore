@@ -67,3 +67,4 @@ flw-py/public/youtube-cookie.txt
 
 # Pacotes de instalação gerados por flw-py/deploy/make_*.sh
 flw-py/*.zip
+/dist/

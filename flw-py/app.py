@@ -872,7 +872,8 @@ MAX_BODY_BYTES = 8 * 1024 * 1024
 
 @app.before_request
 def limit_body_size():
-    limit = MAX_CONVERT_BYTES if request.path == "/api/convert/mp3" else MAX_BODY_BYTES
+    large = {"/api/convert/mp3": MAX_CONVERT_BYTES, "/admin/releases/upload": panel.releases.MAX_UPLOAD}
+    limit = large.get(request.path, MAX_BODY_BYTES)
     request.max_content_length = limit
     if (request.content_length or 0) > limit:
         return too_big(None)

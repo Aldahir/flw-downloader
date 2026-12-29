@@ -39,13 +39,12 @@
           <li><a href="#media-delete">DELETE /api/videos/&lt;id&gt;</a></li>
           <li><a href="#util-qrcode">GET /api/qrcode</a></li>
         </ul>
-        {% if sidebar_links or pages %}
         <div class="menu-group-title">Mais</div>
         <ul>
+          <li><a href="/versoes">A app e as versões</a></li>
           {% for p in pages %}<li><a href="/p/{{ p.slug }}">{{ p.title }}</a></li>{% endfor %}
           {% for l in sidebar_links %}<li><a href="{{ l.url }}" rel="noopener">{{ l.label }}</a></li>{% endfor %}
         </ul>
-        {% endif %}
       </nav>
       {% if ads.web_sidebar %}{% with ad = ads.web_sidebar %}{% include "_ad.html" %}{% endwith %}{% endif %}
     </aside>

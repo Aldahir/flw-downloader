@@ -543,6 +543,23 @@ void main() {
       await until(find.text('Perguntas de segurança guardadas.'));
     });
 
+    await step('menu: sobre a app e verificar atualização', () async {
+      await home();
+      await tap(find.byIcon(Icons.menu));
+      final entry = find.descendant(
+          of: find.byType(Drawer), matching: find.text('Sobre a app'));
+      await tester.scrollUntilVisible(entry, 200,
+          scrollable: find
+              .descendant(
+                  of: find.byType(Drawer), matching: find.byType(Scrollable))
+              .first);
+      await tap(entry);
+      expect(find.text('Ano de lançamento'), findsOneWidget);
+      expect(find.text('Propriedade'), findsOneWidget);
+      await text('Verificar atualização');
+      await until(find.text('Tens a versão mais recente.'));
+    });
+
     await step('terminar sessão pelo perfil', () async {
       await tap(find.byTooltip('Perfil'));
       await text('Terminar sessão');

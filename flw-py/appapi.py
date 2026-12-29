@@ -133,7 +133,7 @@ def save_cookies(target: Path, data: bytes):
 def register(app, require_jwt, db_run, password_matches, cookie_target):
     @app.before_request
     def prepare():
-        if not request.path.startswith(("/api/", "/p/", "/admin")) and request.path != "/":
+        if not request.path.startswith(("/api/", "/p/", "/admin", "/versoes", "/download/")) and request.path != "/":
             return None
         try:
             store.ensure(db_run)
@@ -143,7 +143,7 @@ def register(app, require_jwt, db_run, password_matches, cookie_target):
             app.logger.exception("Definições indisponíveis")
             return None
         path = request.path
-        if security["maintenance"] and path.startswith("/api/") and path not in ("/api/health", "/api/app/config"):
+        if security["maintenance"] and path.startswith("/api/") and path not in ("/api/health", "/api/app/config", "/api/app/version"):
             return jsonify({"error": "Estamos em manutenção. Volta daqui a pouco.", "code": "maintenance"}), 503
         if not security["allow_registrations"] and path == "/api/auth/register":
             return jsonify({"error": "De momento não estamos a aceitar contas novas."}), 403

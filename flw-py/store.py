@@ -40,6 +40,13 @@ DEFAULTS = {
         "scripts": "",
         "hidden_sections": [],
     },
+    "about": {
+        "owner": "Aldair Cajicua",
+        "description": "## A app\nO FLW Downloader transfere vídeos e músicas a partir de uma ligação e cria "
+                       "e lê códigos QR, tudo no mesmo sítio.\n\n## Vantagens\n- Escolhes vídeo ou áudio e a "
+                       "qualidade\n- Playlists inteiras\n- Leitor de música e vídeo incluído\n- Conversão para "
+                       "MP3 no telemóvel\n- Gerar e ler códigos QR",
+    },
     "roles": {
         "admin": ["dashboard", "users", "payments", "plans", "messages", "comms", "ads", "blocking",
                   "insights", "site", "backups", "system"],
@@ -103,6 +110,11 @@ TABLES = [
     """CREATE TABLE IF NOT EXISTS site_pages (
         slug VARCHAR(60) NOT NULL PRIMARY KEY, title VARCHAR(160) NOT NULL, body MEDIUMTEXT NOT NULL,
         published TINYINT(1) NOT NULL DEFAULT 1, updated_at DATETIME NOT NULL)""",
+    """CREATE TABLE IF NOT EXISTS app_releases (
+        id INT AUTO_INCREMENT PRIMARY KEY, version VARCHAR(20) NOT NULL UNIQUE, build INT NOT NULL UNIQUE,
+        notes MEDIUMTEXT NOT NULL, published TINYINT(1) NOT NULL DEFAULT 0, released_at DATETIME NOT NULL,
+        arm64_file VARCHAR(120) NULL, arm64_sha256 CHAR(64) NULL, arm64_size BIGINT NULL,
+        arm32_file VARCHAR(120) NULL, arm32_sha256 CHAR(64) NULL, arm32_size BIGINT NULL)""",
     """CREATE TABLE IF NOT EXISTS site_menu (
         id INT AUTO_INCREMENT PRIMARY KEY, location VARCHAR(10) NOT NULL, label VARCHAR(80) NOT NULL,
         url VARCHAR(500) NOT NULL, position INT NOT NULL DEFAULT 0)""",

@@ -38,7 +38,7 @@ MENU = [
     ("Comunicação", [("messages", "Mensagens", "messages"), ("notifications", "Notificações", "comms"),
                      ("emails", "Emails", "comms")]),
     ("Produto", [("blocking", "Conteúdo bloqueado", "blocking"), ("insights", "Utilização", "insights"),
-                 ("site", "Site", "site")]),
+                 ("site", "Site", "site"), ("releases", "Versões da app", "owner")]),
     ("Sistema", [("security", "Segurança", "owner"), ("backups", "Cópias de segurança", "backups"),
                  ("server", "Servidor e cookies", "system"), ("audit", "Registo de atividade", "owner")]),
 ]
@@ -236,11 +236,12 @@ class Panel:
 
 
 def register(app, db_run, connect, secret, health, cookie_target):
-    from . import comms, dashboard, growth, money, ops, people, site
+    from . import comms, dashboard, growth, money, ops, people, releases, site
 
     panel = Panel(app, db_run, connect, secret, health, cookie_target)
     panel.setup()
-    for module in (dashboard, people, money, comms, growth, site, ops):
+    for module in (dashboard, people, money, comms, growth, site, releases, ops):
         module.routes(panel)
     app.register_blueprint(panel.bp)
     site.public_routes(app, db_run)
+    releases.public_routes(app, db_run)

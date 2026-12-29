@@ -115,3 +115,13 @@ Restaurar uma cópia: extrair o `.tar.gz` e importar `base.sql.gz` no phpMyAdmin
 
 Limites: o "tempo real" do dashboard atualiza de 5 em 5 segundos (o Passenger não aceita WebSockets)
 e as notificações aparecem dentro da app, sem aviso com a app fechada.
+
+## Versões da app
+
+1. `python3 tools/release.py --bump patch` (ou `minor`) gera os APK em `dist/` e sobe a versão.
+2. Em `/admin` > **Versões da app** (só o proprietário): versão, compilação, APK, novidades e **Publicar**.
+3. A app pergunta a `/api/app/version` ao arrancar; `/versoes` mostra a descrição e as novidades.
+
+O servidor calcula o SHA-256 e a app só instala se coincidir. Os APK ficam em `releases/` (fora das cópias de
+segurança). Antes de distribuir, cria a chave de publicação (`android/key.properties`): o Android só atualiza
+por cima se a chave for a mesma.

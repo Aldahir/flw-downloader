@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ 'Versão ' ~ single if single else 'A app e as versões' }} — {{ site.brand }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/docs.css') }}">
+  {% for href in styles %}<link rel="stylesheet" href="{{ href }}">{% endfor %}
+</head>
+<body class="plain">
+  <div id="wrapper">
+    <aside id="sidebar">
+      <div class="sidebar-brand">
+        <img src="{{ site.logo or url_for('static', filename='assets/logo.svg') }}" alt="Logo" width="24" height="24">
+        <span>{{ site.brand }}</span>
+      </div>
+      <nav class="menu" aria-label="Páginas">
+        <div class="menu-group-title">Páginas</div>
+        <ul>
+          <li><a href="/">Início</a></li>
+          <li><a href="/versoes">A app e as versões</a></li>
+          {% for p in pages %}<li><a href="/p/{{ p.slug }}">{{ p.title }}</a></li>{% endfor %}
+        </ul>
+      </nav>
+    </aside>
+    <main>
+      <header class="site-header"><div class="header-left"><h1 class="site-title">FLW Downloader</h1></div></header>
+      <div class="content-area">
+        {% if not single %}{{ description }}{% endif %}
+        {% for r in releases %}
+        <section>
+          <h2>Versão {{ r.version }}</h2>
+          <p>Publicada em {{ r.date.strftime('%d/%m/%Y') }} · compilação {{ r.build }}</p>
+          {{ r.html }}
+          {% for abi, apk in r.files.items() if loop.index and (single or r == releases[0]) %}
+          <p><a href="/download/{{ apk.file }}">Descarregar para Android ({{ 'telemóveis atuais' if abi == 'arm64-v8a' else 'telemóveis antigos, 32 bits' }}, {{ '%.0f' % (apk['size'] / 1048576) }} MB)</a><br>
+             <small>SHA-256: <code style="word-break:break-all">{{ apk.sha256 }}</code></small></p>
+          {% endfor %}
+        </section>
+        {% else %}
+        <p>Ainda não há versões publicadas.</p>
+        {% endfor %}
+        {% if single %}<p><a href="/versoes">Ver todas as versões</a></p>{% endif %}
+        <p><small>{{ about.owner }}</small></p>
+      </div>
+      {% include "_footer.html" %}
+    </main>
+  </div>
+  <script src="{{ url_for('static', filename='js/site.js') }}"></script>
+</body>
+</html>

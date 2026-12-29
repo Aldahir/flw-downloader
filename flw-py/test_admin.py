@@ -3,6 +3,7 @@
     python test_admin.py
 """
 import gzip
+import hashlib
 import io
 import os
 import re
@@ -11,6 +12,7 @@ import tarfile
 import tempfile
 import unittest
 import uuid
+import zipfile
 from datetime import timedelta
 from pathlib import Path
 
@@ -27,7 +29,7 @@ import billing  # noqa: E402
 import mailer  # noqa: E402
 import scheduler  # noqa: E402
 import store  # noqa: E402
-from panel import site  # noqa: E402
+from panel import releases, site  # noqa: E402
 
 api.start_job = lambda *args: None
 api._background_scheduler = lambda: None  # os testes chamam o agendador quando querem
@@ -37,12 +39,13 @@ mailer.OUTBOX = TMP / "emails.log"
 billing.PROOFS_DIR = TMP / "uploads" / "proofs"
 scheduler.UPLOADS_DIR = TMP / "uploads"
 site.MEDIA_DIR = TMP / "uploads" / "site"
+releases.RELEASES_DIR = TMP / "releases"
 # Com cookies válidos já no sítio, a API usa este ficheiro e nunca o real.
 (TMP / "cookies.txt").write_text("# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t0\ta\tb\n")
 
 PAGES = ("/admin/", "/admin/payments", "/admin/plans", "/admin/ads", "/admin/users", "/admin/staff",
          "/admin/messages", "/admin/notifications", "/admin/emails", "/admin/blocking", "/admin/insights",
-         "/admin/site", "/admin/security", "/admin/backups", "/admin/server", "/admin/audit")
+         "/admin/site", "/admin/releases", "/admin/security", "/admin/backups", "/admin/server", "/admin/audit")
 
 
 class Base(unittest.TestCase):
@@ -54,7 +57,7 @@ class Base(unittest.TestCase):
     def setUp(self):
         self.db = api._db_run
         for table in ("admin_failures", "app_settings", "audit_log", "blocked_rules", "ads", "notifications",
-                      "email_outbox", "register_attempts"):
+                      "email_outbox", "register_attempts", "app_releases"):
             self.db(f"DELETE FROM {table}")
         store._cache.clear()
         api.login_failures.clear()
@@ -356,6 +359,46 @@ class Content(Base):
         self.assertEqual(self.client.get("/api/health").status_code, 200)
         self.post("/admin/security/save")
         self.assertEqual(self.client.post("/api/auth/register", json={}).status_code, 403)
+
+
+class Releases(Base):
+    @staticmethod
+    def apk(folder="lib/arm64-v8a/"):
+        data = io.BytesIO()
+        with zipfile.ZipFile(data, "w") as z:
+            z.writestr("AndroidManifest.xml", "x")
+            z.writestr(folder + "libapp.so", "x" * 100)
+        return data.getvalue()
+
+    def upload(self, content, **data):
+        fields = {"version": "1.1.0", "build": "2", "notes": "## Novo\n- Sobre a app", **data}
+        return self.post("/admin/releases/upload", arm64=(io.BytesIO(content), "app.apk"), **fields)
+
+    def test_publish_check_and_download(self):
+        self.assertEqual(self.client.get("/api/app/version").json["build"], 0)
+        self.login()
+        content = self.apk()
+        self.upload(content)  # rascunho: ainda não é proposto a ninguém
+        self.assertEqual(self.client.get("/api/app/version").json["build"], 0)
+        name = "flw-downloader-1.1.0-arm64-v8a.apk"
+        self.assertEqual(self.client.get(f"/download/{name}").status_code, 404)
+        self.upload(content, published="1")
+        info = self.client.get("/api/app/version?abi=arm64-v8a").json
+        self.assertEqual((info["version"], info["build"], info["url"]), ("1.1.0", 2, f"/download/{name}"))
+        self.assertEqual(info["sha256"], hashlib.sha256(content).hexdigest())
+        res = self.client.get(info["url"])
+        self.assertEqual(res.data, content)
+        res.close()
+        self.assertEqual(self.client.get("/api/app/version?abi=armeabi-v7a").json["build"], 0)
+        self.assertIn("Sobre a app", self.client.get(info["notes_url"]).text)
+        self.assertEqual(self.client.get("/versoes").status_code, 200)
+
+    def test_only_the_right_apk_is_accepted(self):
+        self.login()
+        for content in (b"nao sou um zip", self.apk("lib/x86_64/")):
+            self.upload(content, published="1")
+            self.assertEqual(self.client.get("/api/app/version").json["build"], 0)
+        self.assertEqual(list((TMP / "releases").glob("*")) if (TMP / "releases").exists() else [], [])
 
 
 class Operations(Base):

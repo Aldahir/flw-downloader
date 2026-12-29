@@ -1,0 +1,37 @@
+{% extends "admin/layout.html" %}
+{% block title %}Versões da app{% endblock %}
+{% block content %}
+<p>Só as versões publicadas são propostas aos utilizadores. A página pública é <a href="/versoes">/versoes</a>.</p>
+{% if rows %}
+<table>
+  <tr><th>Versão</th><th>Compilação</th><th>Ficheiros</th><th>Estado</th><th></th></tr>
+  {% for r in rows %}
+  <tr>
+    <td>{{ r.version }}</td><td>{{ r.build }}</td>
+    <td>{% for abi, apk in r.files.items() %}{{ apk.file }} · {{ '%.1f' % (apk['size'] / 1048576) }} MB<br><small style="word-break:break-all">{{ apk.sha256 }}</small><br>{% else %}sem APK{% endfor %}</td>
+    <td><span class="badge {{ 'success' if r.published else 'warning' }}">{{ 'Publicada' if r.published else 'Rascunho' }}</span></td>
+    <td><a href="{{ url_for('admin.releases', edit=r.id) }}">Editar</a>
+      <form method="post" action="{{ url_for('admin.release_delete') }}" class="inline" data-confirm="Apagar esta versão e os seus ficheiros?">{{ token() }}<input type="hidden" name="id" value="{{ r.id }}"><button class="btn danger small">Apagar</button></form></td>
+  </tr>
+  {% endfor %}
+</table>
+{% endif %}
+<form method="post" action="{{ url_for('admin.release_save') }}" enctype="multipart/form-data" class="panel">{{ token() }}
+  <h3>{{ 'Editar ' ~ editing.version if editing else 'Nova versão' }}</h3>
+  <div class="fields">
+    <label>Versão <input name="version" placeholder="1.1.0" value="{{ editing.version if editing }}" required></label>
+    <label>Compilação <input type="number" name="build" min="1" value="{{ editing.build if editing }}" required></label>
+    <label>APK arm64-v8a <input type="file" name="arm64" accept=".apk"></label>
+    <label>APK armeabi-v7a (opcional) <input type="file" name="arm32" accept=".apk"></label>
+  </div>
+  <label>Novidades e vantagens (## título, - lista, **negrito**)<br><textarea name="notes" rows="10" style="width:100%">{{ editing.notes if editing }}</textarea></label>
+  <label class="check"><input type="checkbox" name="published" value="1" {{ 'checked' if editing and editing.published }}> Publicar</label>
+  <button class="btn">Guardar</button>
+</form>
+<form method="post" action="{{ url_for('admin.release_about') }}" class="panel">{{ token() }}
+  <h3>Sobre a app</h3>
+  <label>Proprietário <input name="owner" value="{{ about.owner }}" required></label>
+  <label>Descrição e vantagens<br><textarea name="description" rows="10" style="width:100%">{{ about.description }}</textarea></label>
+  <button class="btn small">Guardar</button>
+</form>
+{% endblock %}

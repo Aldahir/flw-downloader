@@ -516,3 +516,9 @@ footer.site-footer {
 .consent { position: fixed; z-index: 60; left: 16px; right: 16px; bottom: 16px; max-width: 640px; margin: 0 auto; padding: 14px 16px; background: var(--bg); border: 1px solid #000; border-radius: 4px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: 0.85rem; }
 .consent[hidden] { display: none; }
 .consent p { margin: 0; flex: 1 1 260px; }
+
+/* Páginas de texto (sem botão de menu): em ecrãs estreitos o menu fica por cima, não a tapar. */
+@media (max-width: 860px) {
+  body.plain #wrapper { flex-direction: column; }
+  body.plain #sidebar { position: static; width: 100%; max-width: none; height: auto; border-right: 0; border-bottom: 1px solid var(--border); }
+}

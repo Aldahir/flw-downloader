@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import '../controllers/app_settings_controller.dart';
 import '../l10n/app_strings.dart';
+import '../services/update_service.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/flw_logo.dart';
 import '../widgets/gradient_button.dart';
+import '../widgets/update_dialog.dart';
 import 'legal_view.dart';
 import 'login_view.dart';
 import 'main_shell_view.dart';
@@ -11,8 +13,32 @@ import 'register_view.dart';
 
 /// Forces authentication before entering the main app.
 /// Automatically switches to [MainShellView] once signed in with a valid apiKey.
-class AuthGateView extends StatelessWidget {
+class AuthGateView extends StatefulWidget {
   const AuthGateView({super.key});
+
+  @override
+  State<AuthGateView> createState() => _AuthGateViewState();
+}
+
+class _AuthGateViewState extends State<AuthGateView> {
+  /// Uma vez por arranque, e não a cada entrada ou saída da conta.
+  static bool _checkedForUpdate = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_checkedForUpdate) {
+      _checkedForUpdate = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _checkForUpdate());
+    }
+  }
+
+  Future<void> _checkForUpdate() async {
+    final result = await UpdateService.check();
+    if (mounted && result.state == UpdateState.available) {
+      await showUpdateDialog(context, result.release!);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

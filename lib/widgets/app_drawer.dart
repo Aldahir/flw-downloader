@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../controllers/app_settings_controller.dart';
 import '../services/app_content.dart';
 import '../theme/app_tokens.dart';
+import '../views/about_view.dart';
 import '../views/contact_view.dart';
 import '../views/help_view.dart';
 import '../views/legal_view.dart';
@@ -122,6 +123,8 @@ class AppDrawer extends StatelessWidget {
                 const LegalView(docType: LegalDocType.terms)),
             _item(context, Icons.privacy_tip_outlined, 'Políticas de privacidade',
                 const LegalView(docType: LegalDocType.privacy)),
+            _item(context, Icons.info_outline_rounded, 'Sobre a app',
+                const AboutView()),
           ],
         ),
       ),
