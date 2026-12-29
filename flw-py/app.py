@@ -844,14 +844,28 @@ def get_base_opts():
 
 
 # --- Rotas Públicas ---
+def _site_data():
+    try:
+        return site.context(_db_run)
+    except pymysql.err.MySQLError:  # as páginas continuam visíveis sem base
+        return {"site": store.DEFAULTS["site"], "pages": [], "styles": [], "scripts": [],
+                "sidebar_links": [], "footer_links": [], "ads": {}}
+
+
 @app.route("/")
 def index():
+    """A aplicação web: usa as mesmas rotas /api da app do telemóvel."""
+    data = _site_data()  # também atualiza os planos com o que a administração editou
     try:
-        data = site.context(_db_run)
-    except pymysql.err.MySQLError:  # a documentação continua visível sem base
-        data = {"site": store.DEFAULTS["site"], "pages": [], "styles": [], "scripts": [],
-                "sidebar_links": [], "footer_links": [], "ads": {}}
-    return render_template("index.html", **data)
+        billing.load(_db_run)
+    except pymysql.err.MySQLError:
+        pass
+    return render_template("web.html", plans=billing.PLANS, **data)
+
+
+@app.route("/docs")
+def api_docs():
+    return render_template("index.html", **_site_data())
 
 
 @lru_cache(maxsize=None)

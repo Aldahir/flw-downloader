@@ -1,3 +1,5 @@
 backups/
 uploads/
 releases/
+.old/
+.old-*/

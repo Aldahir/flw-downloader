@@ -1,0 +1,51 @@
+<!doctype html>
+{% set brand = 'FLW Downloader' if site.brand == 'FLW Media API' else site.brand %}
+{% set title = 'FLW Downloader' if site.title.startswith('Documentação da API') else site.title %}
+{% set footer = 'Downloads, conversão para MP3 e códigos QR numa só conta.' if site.footer == 'Mídia e vectores sob controlo, sem excessos.' else site.footer %}
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }}</title>
+<meta name="description" content="Descarrega vídeos e áudio de várias plataformas, converte para MP3 e cria códigos QR.">
+<meta name="referrer" content="same-origin">
+<link rel="icon" href="{{ site.logo or url_for('static', filename='web/assets/icons/ui-download.svg') }}">
+<script src="{{ url_for('static', filename='web/js/theme-boot.js') }}"></script>
+{% for name in ('tokens', 'base', 'components', 'web') %}<link rel="stylesheet" href="{{ url_for('static', filename='web/css/' ~ name ~ '.css') }}">
+{% endfor %}{% for href in styles %}<link rel="stylesheet" href="{{ href }}">
+{% endfor %}</head>
+<body>
+<noscript><p style="padding:24px">Esta página precisa de JavaScript para funcionar. <a href="/docs">Documentação da API</a></p></noscript>
+<div id="boot-skel" class="boot-skel" aria-hidden="true">
+  <div class="skel skel-bar"></div>
+  <div class="wrap"><div class="skel skel-title"></div><div class="skel skel-line"></div><div class="skel skel-line short"></div><div class="skel skel-box"></div></div>
+</div>
+<div id="app"></div>
+{% if site.announcement %}<div class="wrap"><p class="msg warn announce" role="status">{{ site.announcement }}</p></div>{% endif %}
+{% if ads.web_header %}{% with ad = ads.web_header %}{% include "_ad.html" %}{% endwith %}{% endif %}
+<div id="app-main"></div>
+{% if ads.web_sidebar %}{% with ad = ads.web_sidebar %}{% include "_ad.html" %}{% endwith %}{% endif %}
+{% if ads.web_footer %}{% with ad = ads.web_footer %}{% include "_ad.html" %}{% endwith %}{% endif %}
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div>
+        <a class="logo" href="#/" aria-label="{{ brand }}, início"><span class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="hl">{{ brand }}</span></a>
+        <p class="mut" style="margin-top:14px;max-width:34ch">{{ footer }}</p>
+      </div>
+      <div><h3>Transferir</h3><ul><li><a href="#/">Colar um link</a></li><li><a href="#/historico">Histórico</a></li><li><a href="#/api">API para programadores</a></li><li><a href="/versoes">A app para Android</a></li></ul></div>
+      <div><h3>Ferramentas</h3><ul><li><a href="#/ferramentas/leitor">Leitor de vídeo</a></li><li><a href="#/ferramentas/mp3">Converter para MP3</a></li><li><a href="#/ferramentas/qr">Códigos QR</a></li><li><a href="#/ferramentas/leitor-qr">Leitor de QR</a></li></ul></div>
+      <div><h3>Conta e legal</h3><ul><li><a href="#/precos">Preços e planos</a></li><li><a href="#/conta/subscricao">A minha subscrição</a></li><li><a href="#/contacto">Contacto e reclamações</a></li><li><a href="/p/termos">Termos de Utilização</a></li><li><a href="/p/privacidade">Política de Privacidade</a></li>
+        {% for p in pages if p.slug not in ('termos', 'privacidade') %}<li><a href="/p/{{ p.slug }}">{{ p.title }}</a></li>{% endfor %}
+        {% for l in sidebar_links + footer_links %}<li><a href="{{ l.url }}" rel="noopener">{{ l.label }}</a></li>{% endfor %}</ul></div>
+    </div>
+    <div class="foot-note"><span>&copy; 2026 {{ brand }}. Todos os direitos reservados.</span><span>Nomes e logótipos de plataformas são marcas dos seus donos e servem só para identificar a origem dos vídeos. Ícones: SVG Logos (CC0), Lucide (ISC).</span></div>
+  </div>
+</footer>
+{% include "_consent.html" %}
+<script type="application/json" id="boot">{{ {"site": {"brand": brand, "title": title}, "plans": plans} | tojson }}</script>
+<script type="module" src="{{ url_for('static', filename='web/js/main.js') }}"></script>
+<script src="{{ url_for('static', filename='js/site.js') }}"></script>
+{% for src in scripts %}<script src="{{ src }}" defer></script>{% endfor %}
+</body>
+</html>
